@@ -1,0 +1,6 @@
+{
+  "name": "Tienda La Esquina",
+  "description": "Control de inventario y movimientos de mercancía para una tienda de barrio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
