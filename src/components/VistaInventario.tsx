@@ -122,7 +122,7 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
         <button
           type="button"
           onClick={onNuevoProducto}
-          className="min-h-[40px] px-4 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Nuevo producto
         </button>
@@ -137,13 +137,13 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
             <p className="text-sm font-semibold">No se pudo cargar el inventario</p>
             <p className="mt-1 text-sm">{errorCarga}</p>
             <p className="mt-1 text-xs text-[#7f1d1d]">
-              Verifica tu conexión o las credenciales de Supabase e intenta de nuevo.
+              Verifica tu conexión a internet o la configuración de Supabase y pulsa «Reintentar».
             </p>
           </div>
           <button
             type="button"
             onClick={() => void cargarInventario()}
-            className="min-h-[40px] px-4 py-2 text-sm font-medium text-[#b91c1c] bg-white border border-[#fecaca] hover:border-[#b91c1c] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#b91c1c] bg-white border border-[#fecaca] hover:border-[#b91c1c] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Reintentar
           </button>
@@ -203,7 +203,7 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar producto por nombre..."
-              className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border border-[#d8e0e8] focus:border-[#146c43] focus:outline-none"
+              className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border border-[#d8e0e8] focus:border-[#146c43]"
             />
           </div>
 
@@ -215,7 +215,7 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
               id="filtro-categoria"
               value={categoriaSeleccionada}
               onChange={(e) => setCategoriaSeleccionada(e.target.value)}
-              className="w-full sm:w-56 min-h-[42px] px-3 py-2 text-sm text-[#16202a] bg-white border border-[#d8e0e8] focus:border-[#146c43] focus:outline-none cursor-pointer"
+              className="w-full sm:w-56 min-h-[44px] px-3 py-2 text-sm text-[#16202a] bg-white border border-[#d8e0e8] focus:border-[#146c43] cursor-pointer"
             >
               <option value="">Todas las categorías</option>
               {categorias.map((categoria) => (
@@ -259,7 +259,7 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
               <button
                 type="button"
                 onClick={limpiarFiltros}
-                className="mt-4 min-h-[40px] px-4 py-2 text-sm font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] transition-colors cursor-pointer"
+                className="mt-4 min-h-[44px] px-4 py-2 text-sm font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] transition-colors cursor-pointer"
               >
                 Limpiar filtros
               </button>

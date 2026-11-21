@@ -13,3 +13,14 @@ export interface ProductoVista {
   stock_minimo: number;
   stock_bajo: boolean;
 }
+
+export type TipoMovimiento = 'entrada' | 'salida';
+
+export interface Movimiento {
+  id: number | string;
+  producto_id: number | string;
+  tipo: TipoMovimiento;
+  cantidad: number;
+  nota: string | null;
+  creado_en: string;
+}

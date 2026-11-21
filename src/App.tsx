@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {VistaInventario} from './components/VistaInventario';
+import {VistaMovimientos} from './components/VistaMovimientos';
 import {VistaNuevoProducto} from './components/VistaNuevoProducto';
 
 type VistaActiva = 'inventario' | 'nuevo-producto' | 'movimientos';
@@ -68,17 +69,11 @@ export default function App() {
             onGuardado={() => volverAInventario(true)}
           />
         ) : (
-          <section aria-labelledby="titulo-movimientos">
-            <h2
-              id="titulo-movimientos"
-              className="text-2xl font-semibold tracking-tight text-[#16202a]"
-            >
-              Movimientos
-            </h2>
-            <div className="mt-4 bg-white border border-[#d8e0e8] px-4 sm:px-5 py-8 text-sm text-[#52606d]">
-              El registro de entradas y salidas se construirá en los próximos pasos.
-            </div>
-          </section>
+          <VistaMovimientos
+            onMovimientoRegistrado={() =>
+              setClaveRecargaInventario((prev) => prev + 1)
+            }
+          />
         )}
       </main>
     </div>

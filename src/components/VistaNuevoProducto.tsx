@@ -92,23 +92,23 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
     const nuevosErrores: ErroresFormulario = {};
 
     if (nombre.trim() === '') {
-      nuevosErrores.nombre = 'Falta escribir el nombre del producto.';
+      nuevosErrores.nombre = 'Escribe el nombre del producto.';
     }
 
     if (categoriaId === '') {
-      nuevosErrores.categoriaId = 'Falta elegir una categoría.';
+      nuevosErrores.categoriaId = 'Elige una categoría de la lista.';
     }
 
     const precioNumero = parsearPrecioEntero(precio);
     if (precio.trim() === '') {
-      nuevosErrores.precio = 'Falta indicar el precio de venta.';
+      nuevosErrores.precio = 'Indica el precio de venta en pesos.';
     } else if (precioNumero === null || precioNumero < 0) {
-      nuevosErrores.precio = 'Escribe un valor entero en pesos, sin decimales (ej. 12500).';
+      nuevosErrores.precio = 'Escribe un valor entero sin decimales (ej. 12500).';
     }
 
     const stockMinimoNumero = parsearEnteroNoNegativo(stockMinimo);
     if (stockMinimo.trim() === '') {
-      nuevosErrores.stockMinimo = 'Falta indicar el stock mínimo.';
+      nuevosErrores.stockMinimo = 'Indica el stock mínimo.';
     } else if (stockMinimoNumero === null) {
       nuevosErrores.stockMinimo = 'Escribe un número entero igual o mayor que 0.';
     }
@@ -190,11 +190,17 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
           role="alert"
           className="mt-5 max-w-[640px] p-4 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] flex flex-wrap items-center justify-between gap-3"
         >
-          <p className="text-sm">{errorCategorias}</p>
+          <div>
+            <p className="text-sm font-semibold">No se pudieron cargar las categorías</p>
+            <p className="mt-1 text-sm">{errorCategorias}</p>
+            <p className="mt-1 text-xs text-[#7f1d1d]">
+              Verifica tu conexión a internet o Supabase y pulsa «Reintentar».
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => void cargarCategorias()}
-            className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-[#b91c1c] bg-white border border-[#fecaca] hover:border-[#b91c1c] transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#b91c1c] bg-white border border-[#fecaca] hover:border-[#b91c1c] transition-colors cursor-pointer"
           >
             Reintentar
           </button>
@@ -230,7 +236,7 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
             aria-required="true"
             aria-invalid={Boolean(errores.nombre)}
             aria-describedby={errores.nombre ? 'error-nombre' : undefined}
-            className={`mt-1.5 w-full min-h-[42px] px-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d]/70 bg-white border focus:outline-none ${
+            className={`mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border ${
               errores.nombre
                 ? 'border-[#b91c1c] focus:border-[#b91c1c]'
                 : 'border-[#d8e0e8] focus:border-[#146c43]'
@@ -266,7 +272,7 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
             aria-required="true"
             aria-invalid={Boolean(errores.categoriaId)}
             aria-describedby={errores.categoriaId ? 'error-categoria' : undefined}
-            className={`mt-1.5 w-full min-h-[42px] px-3 py-2 text-sm text-[#16202a] bg-white border focus:outline-none cursor-pointer disabled:bg-[#f4f6f8] ${
+            className={`mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm text-[#16202a] bg-white border cursor-pointer disabled:bg-[#f4f6f8] ${
               errores.categoriaId
                 ? 'border-[#b91c1c] focus:border-[#b91c1c]'
                 : 'border-[#d8e0e8] focus:border-[#146c43]'
@@ -300,7 +306,7 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
               </span>
             </label>
             <div
-              className={`mt-1.5 flex items-stretch bg-white border ${
+              className={`mt-1.5 flex items-stretch bg-white border focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#146c43] ${
                 errores.precio
                   ? 'border-[#b91c1c] focus-within:border-[#b91c1c]'
                   : 'border-[#d8e0e8] focus-within:border-[#146c43]'
@@ -327,7 +333,7 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
                 aria-required="true"
                 aria-invalid={Boolean(errores.precio)}
                 aria-describedby={errores.precio ? 'error-precio' : undefined}
-                className="w-full min-h-[42px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d]/70 bg-white focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d] bg-white focus:outline-none"
               />
             </div>
             {errores.precio && (
@@ -364,7 +370,7 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
               aria-describedby={
                 errores.stockMinimo ? 'error-stock-minimo' : 'ayuda-stock-minimo'
               }
-              className={`mt-1.5 w-full min-h-[42px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d]/70 bg-white border focus:outline-none ${
+              className={`mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d] bg-white border ${
                 errores.stockMinimo
                   ? 'border-[#b91c1c] focus:border-[#b91c1c]'
                   : 'border-[#d8e0e8] focus:border-[#146c43]'
@@ -398,16 +404,19 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
             role="alert"
             className="p-3.5 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-sm"
           >
-            {errorSupabase}
+            <p className="font-medium">{errorSupabase}</p>
+            <p className="mt-1 text-xs text-[#7f1d1d]">
+              Revisa los datos o tu conexión e intenta guardar de nuevo.
+            </p>
           </div>
         )}
 
-        <div className="pt-2 border-t border-[#eef2f6] flex flex-wrap items-center justify-end gap-3">
+        <div className="pt-1 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={onCancelar}
             disabled={guardando}
-            className="min-h-[40px] px-4 py-2 text-sm font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Cancelar
           </button>
@@ -415,7 +424,7 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
           <button
             type="submit"
             disabled={guardando}
-            className="min-h-[40px] px-4 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {guardando ? 'Guardando...' : 'Guardar producto'}
           </button>
