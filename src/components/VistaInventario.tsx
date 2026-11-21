@@ -18,7 +18,11 @@ function normalizarTexto(texto: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-export function VistaInventario() {
+interface VistaInventarioProps {
+  onNuevoProducto: () => void;
+}
+
+export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
   const [productos, setProductos] = useState<ProductoVista[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [totalMovimientos, setTotalMovimientos] = useState<number>(0);
@@ -117,7 +121,7 @@ export function VistaInventario() {
 
         <button
           type="button"
-          onClick={() => {}}
+          onClick={onNuevoProducto}
           className="min-h-[40px] px-4 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Nuevo producto

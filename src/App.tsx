@@ -1,10 +1,22 @@
 import {useState} from 'react';
 import {VistaInventario} from './components/VistaInventario';
+import {VistaNuevoProducto} from './components/VistaNuevoProducto';
 
-type VistaActiva = 'inventario' | 'movimientos';
+type VistaActiva = 'inventario' | 'nuevo-producto' | 'movimientos';
 
 export default function App() {
   const [vistaActiva, setVistaActiva] = useState<VistaActiva>('inventario');
+  const [claveRecargaInventario, setClaveRecargaInventario] = useState<number>(0);
+
+  const esSeccionInventario =
+    vistaActiva === 'inventario' || vistaActiva === 'nuevo-producto';
+
+  function volverAInventario(recargar: boolean) {
+    if (recargar) {
+      setClaveRecargaInventario((prev) => prev + 1);
+    }
+    setVistaActiva('inventario');
+  }
 
   return (
     <div className="min-h-screen bg-[#f4f6f8] text-[#16202a] border-t-[3px] border-[#146c43]">
@@ -18,9 +30,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setVistaActiva('inventario')}
-              aria-current={vistaActiva === 'inventario' ? 'page' : undefined}
+              aria-current={esSeccionInventario ? 'page' : undefined}
               className={`min-h-[44px] py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                vistaActiva === 'inventario'
+                esSeccionInventario
                   ? 'border-[#146c43] text-[#146c43] font-semibold'
                   : 'border-transparent text-[#52606d] hover:text-[#16202a]'
               }`}
@@ -46,7 +58,15 @@ export default function App() {
 
       <main className="max-w-[1120px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {vistaActiva === 'inventario' ? (
-          <VistaInventario />
+          <VistaInventario
+            key={claveRecargaInventario}
+            onNuevoProducto={() => setVistaActiva('nuevo-producto')}
+          />
+        ) : vistaActiva === 'nuevo-producto' ? (
+          <VistaNuevoProducto
+            onCancelar={() => volverAInventario(false)}
+            onGuardado={() => volverAInventario(true)}
+          />
         ) : (
           <section aria-labelledby="titulo-movimientos">
             <h2
