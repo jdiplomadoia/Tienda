@@ -1,15 +1,40 @@
-import {AlertTriangle, X} from 'lucide-react';
+import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
 import {
-  Fragment,
-  type FormEvent,
-  type KeyboardEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+  Alert,
+  AlertTitle,
+  Autocomplete,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Collapse,
+  Divider,
+  FormControl,
+  FormHelperText,
+  FormLabel,
+  Grid,
+  MenuItem,
+  Paper,
+  Select,
+  Skeleton,
+  Snackbar,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material';
+import {Fragment, type FormEvent, useCallback, useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabase';
+import {PALETA} from '../theme';
 import type {Movimiento, ProductoVista, TipoMovimiento} from '../types';
 
 interface VistaMovimientosProps {
@@ -77,11 +102,6 @@ export function VistaMovimientos({onMovimientoRegistrado}: VistaMovimientosProps
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   const [productoId, setProductoId] = useState<string>('');
-  const [textoProducto, setTextoProducto] = useState<string>('');
-  const [listaAbierta, setListaAbierta] = useState<boolean>(false);
-  const [indiceResaltado, setIndiceResaltado] = useState<number>(-1);
-  const contenedorAutocompletadoRef = useRef<HTMLDivElement>(null);
-
   const [tipo, setTipo] = useState<TipoMovimiento>('entrada');
   const [cantidad, setCantidad] = useState<string>('');
   const [nota, setNota] = useState<string>('');
@@ -141,23 +161,6 @@ export function VistaMovimientos({onMovimientoRegistrado}: VistaMovimientosProps
     void cargarDatos();
   }, [cargarDatos]);
 
-  useEffect(() => {
-    function manejarClicExterior(evento: MouseEvent) {
-      if (
-        contenedorAutocompletadoRef.current &&
-        !contenedorAutocompletadoRef.current.contains(evento.target as Node)
-      ) {
-        setListaAbierta(false);
-        setIndiceResaltado(-1);
-      }
-    }
-
-    document.addEventListener('mousedown', manejarClicExterior);
-    return () => {
-      document.removeEventListener('mousedown', manejarClicExterior);
-    };
-  }, []);
-
   const mapaProductos = useMemo(() => {
     const mapa = new Map<string, ProductoVista>();
     for (const prod of productos) {
@@ -171,23 +174,6 @@ export function VistaMovimientos({onMovimientoRegistrado}: VistaMovimientosProps
     [mapaProductos, productoId],
   );
 
-  const productosSugeridos = useMemo(() => {
-    const termino = normalizarTexto(textoProducto.trim());
-    if (termino === '') {
-      return productos;
-    }
-
-    // Si el texto coincide exactamente con la etiqueta del producto ya elegido, muestra toda la lista
-    if (
-      productoSeleccionado &&
-      textoProducto === `${productoSeleccionado.nombre} (stock: ${productoSeleccionado.stock_actual})`
-    ) {
-      return productos;
-    }
-
-    return productos.filter((prod) => normalizarTexto(prod.nombre).includes(termino));
-  }, [productos, textoProducto, productoSeleccionado]);
-
   const movimientosFiltrados = useMemo(() => {
     if (filtroHistorialProducto === '') {
       return movimientos;
@@ -196,57 +182,6 @@ export function VistaMovimientos({onMovimientoRegistrado}: VistaMovimientosProps
       (mov) => String(mov.producto_id) === filtroHistorialProducto,
     );
   }, [movimientos, filtroHistorialProducto]);
-
-  function seleccionarProducto(prod: ProductoVista) {
-    setProductoId(String(prod.id));
-    setTextoProducto(`${prod.nombre} (stock: ${prod.stock_actual})`);
-    setListaAbierta(false);
-    setIndiceResaltado(-1);
-    setErrorRegistro(null);
-    setMensajeExito(null);
-    if (errores.productoId) {
-      setErrores((prev) => ({...prev, productoId: undefined}));
-    }
-  }
-
-  function limpiarProductoSeleccionado() {
-    setProductoId('');
-    setTextoProducto('');
-    setListaAbierta(true);
-    setIndiceResaltado(-1);
-    setErrorRegistro(null);
-    setMensajeExito(null);
-  }
-
-  function manejarTeclasAutocompletado(evento: KeyboardEvent<HTMLInputElement>) {
-    if (evento.key === 'ArrowDown') {
-      evento.preventDefault();
-      if (!listaAbierta) {
-        setListaAbierta(true);
-        setIndiceResaltado(productosSugeridos.length > 0 ? 0 : -1);
-      } else if (productosSugeridos.length > 0) {
-        setIndiceResaltado((prev) =>
-          prev < productosSugeridos.length - 1 ? prev + 1 : 0,
-        );
-      }
-    } else if (evento.key === 'ArrowUp') {
-      evento.preventDefault();
-      if (listaAbierta && productosSugeridos.length > 0) {
-        setIndiceResaltado((prev) =>
-          prev > 0 ? prev - 1 : productosSugeridos.length - 1,
-        );
-      }
-    } else if (evento.key === 'Enter' && listaAbierta && indiceResaltado >= 0) {
-      evento.preventDefault();
-      const elegido = productosSugeridos[indiceResaltado];
-      if (elegido) {
-        seleccionarProducto(elegido);
-      }
-    } else if (evento.key === 'Escape' && listaAbierta) {
-      setListaAbierta(false);
-      setIndiceResaltado(-1);
-    }
-  }
 
   function validarFormulario(): {valido: boolean; cantidadNumero: number | null} {
     const nuevosErrores: ErroresMovimiento = {};
@@ -299,14 +234,15 @@ export function VistaMovimientos({onMovimientoRegistrado}: VistaMovimientosProps
         return;
       }
 
+      const nombreProd = productoSeleccionado?.nombre ?? 'producto';
+      const etiquetaTipo = tipo === 'entrada' ? 'Entrada' : 'Salida';
+
       setProductoId('');
-      setTextoProducto('');
-      setListaAbierta(false);
       setTipo('entrada');
       setCantidad('');
       setNota('');
       setErrores({});
-      setMensajeExito('Movimiento registrado.');
+      setMensajeExito(`¡Listo! ${etiquetaTipo} de ${cantidadNumero} registrada en ${nombreProd}.`);
 
       onMovimientoRegistrado();
       await cargarDatos();
@@ -359,613 +295,746 @@ export function VistaMovimientos({onMovimientoRegistrado}: VistaMovimientosProps
   }
 
   function renderConfirmacionAnular(mov: Movimiento) {
-    if (!movimientoAAnular || String(movimientoAAnular.id) !== String(mov.id)) {
-      return null;
-    }
-
+    const confirmando = Boolean(
+      movimientoAAnular && String(movimientoAAnular.id) === String(mov.id),
+    );
     const prod = mapaProductos.get(String(mov.producto_id));
     const nombreProd = prod ? prod.nombre : `Producto #${mov.producto_id}`;
     const tipoTexto = mov.tipo === 'entrada' ? 'entrada' : 'salida';
     const tipoInverso = mov.tipo === 'entrada' ? 'salida' : 'entrada';
 
     return (
-      <div className="p-4 bg-[#fafbfc] border-t border-[#d8e0e8]">
-        <p className="text-xs font-medium text-[#16202a]">
-          ¿Anular esta {tipoTexto} de {mov.cantidad} unidades de {nombreProd}?
-        </p>
-        <p className="mt-1 text-xs text-[#52606d]">
-          Se registrará una {tipoInverso} compensatoria por {mov.cantidad} unidades para
-          ajustar el stock sin borrar el historial.
-        </p>
+      <Collapse in={confirmando} unmountOnExit>
+        <Paper
+          elevation={0}
+          sx={{
+            p: 2,
+            borderRadius: 0,
+            bgcolor: '#f8fbfd',
+            borderTop: `1px solid ${PALETA.border}`,
+          }}
+        >
+          <Typography
+            variant="caption"
+            color="text.primary"
+            sx={{display: 'block', fontWeight: 700}}
+          >
+            ¿Anular esta {tipoTexto} de {mov.cantidad} unidades de {nombreProd}?
+          </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{mt: 0.5, display: 'block'}}
+          >
+            Se registrará una {tipoInverso} compensatoria por {mov.cantidad} unidades para
+            ajustar el stock sin borrar el historial.
+          </Typography>
 
-        {errorAnulacion && (
-          <div
-            role="alert"
-            className="mt-2.5 p-3 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-xs font-medium flex items-start gap-2"
-          >
-            <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{errorAnulacion}</span>
-          </div>
-        )}
+          {errorAnulacion && (
+            <Alert severity="error" sx={{mt: 1.5}}>
+              {errorAnulacion}
+            </Alert>
+          )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            disabled={anulando}
-            onClick={() => {
-              setMovimientoAAnular(null);
-              setErrorAnulacion(null);
-            }}
-            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] disabled:opacity-60 cursor-pointer"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            disabled={anulando}
-            onClick={() => void confirmarAnulacion(mov)}
-            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-white bg-[#b91c1c] hover:bg-[#991b1b] disabled:opacity-60 cursor-pointer"
-          >
-            {anulando ? 'Anulando...' : 'Confirmar anulación'}
-          </button>
-        </div>
-      </div>
+          <Box sx={{mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1}}>
+            <Button
+              type="button"
+              size="small"
+              variant="outlined"
+              color="info"
+              disabled={anulando}
+              onClick={() => {
+                setMovimientoAAnular(null);
+                setErrorAnulacion(null);
+              }}
+              sx={{minHeight: 38}}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="small"
+              variant="contained"
+              color="error"
+              disabled={anulando}
+              onClick={() => void confirmarAnulacion(mov)}
+              sx={{minHeight: 38}}
+            >
+              {anulando ? 'Anulando...' : 'Confirmar anulación'}
+            </Button>
+          </Box>
+        </Paper>
+      </Collapse>
     );
   }
 
   return (
-    <section aria-labelledby="titulo-movimientos">
-      <div className="mb-6">
-        <h2
-          id="titulo-movimientos"
-          className="text-2xl font-semibold tracking-tight text-[#16202a]"
+    <Box component="section" aria-labelledby="titulo-movimientos">
+      <Box
+        sx={{
+          mb: 3,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.5,
+        }}
+      >
+        <Box
+          aria-hidden="true"
+          sx={{
+            width: 44,
+            height: 44,
+            borderRadius: 3,
+            bgcolor: '#e3f5fa',
+            color: PALETA.pacificCyan,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
         >
-          Registrar movimiento
-        </h2>
-        <p className="mt-1 text-sm text-[#52606d]">
-          Una entrada suma al stock; una salida resta.
-        </p>
-      </div>
+          <SwapHorizRoundedIcon sx={{fontSize: 24}} />
+        </Box>
+        <Box>
+          <Typography
+            id="titulo-movimientos"
+            variant="h4"
+            component="h2"
+            sx={{color: PALETA.charcoalBlue, fontSize: {xs: '1.5rem', sm: '1.75rem'}}}
+          >
+            Registrar movimiento
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{mt: 0.25}}>
+            Una entrada suma al stock; una salida resta.
+          </Typography>
+        </Box>
+      </Box>
 
       {errorCarga && (
-        <div
-          role="alert"
-          className="mb-6 p-4 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] flex flex-wrap items-center justify-between gap-4"
+        <Alert
+          severity="error"
+          sx={{mb: 3}}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              variant="outlined"
+              onClick={() => void cargarDatos()}
+              sx={{minHeight: 40}}
+            >
+              Reintentar
+            </Button>
+          }
         >
-          <div>
-            <p className="text-sm font-semibold">No se pudieron cargar los movimientos</p>
-            <p className="mt-1 text-sm">{errorCarga}</p>
-            <p className="mt-1 text-xs text-[#7f1d1d]">
-              Verifica tu conexión a internet o la configuración de Supabase y pulsa «Reintentar».
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void cargarDatos()}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#b91c1c] bg-white border border-[#fecaca] hover:border-[#b91c1c] transition-colors cursor-pointer"
-          >
-            Reintentar
-          </button>
-        </div>
+          <AlertTitle sx={{fontWeight: 700}}>
+            No se pudieron cargar los movimientos
+          </AlertTitle>
+          {errorCarga}
+          <Typography variant="caption" sx={{mt: 0.5, display: 'block'}}>
+            Verifica tu conexión a internet o la configuración de Supabase y pulsa «Reintentar».
+          </Typography>
+        </Alert>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Columna izquierda: formulario + aviso de rechazo */}
-        <div className="lg:col-span-5">
-          <form
-            noValidate
-            onSubmit={manejarRegistro}
-            className="bg-white border border-[#d8e0e8] p-5 sm:p-6 space-y-5"
-          >
-            <div ref={contenedorAutocompletadoRef} className="relative">
-              <label
-                htmlFor="movimiento-producto"
-                className="block text-sm font-medium text-[#16202a]"
-              >
-                Producto{' '}
-                <span className="text-[#b91c1c]" aria-hidden="true">
-                  *
-                </span>
-              </label>
+      <Grid container spacing={3} sx={{alignItems: 'flex-start'}}>
+        {/* Formulario */}
+        <Grid size={{xs: 12, lg: 5}}>
+          <Card sx={{borderTop: `4px solid ${PALETA.pacificCyan}`}}>
+            <CardContent sx={{p: {xs: 2.5, sm: 3}}}>
+              <Box component="form" noValidate onSubmit={manejarRegistro}>
+                <Stack spacing={2.5}>
+                  <FormControl fullWidth error={Boolean(errores.productoId)}>
+                    <FormLabel
+                      htmlFor="movimiento-producto"
+                      sx={{
+                        mb: 0.75,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: PALETA.charcoalBlue,
+                      }}
+                    >
+                      Producto{' '}
+                      <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                        *
+                      </Box>
+                    </FormLabel>
 
-              <div className="relative mt-1.5">
-                <input
-                  id="movimiento-producto"
-                  type="text"
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-expanded={listaAbierta}
-                  aria-controls="lista-productos-mov"
-                  aria-activedescendant={
-                    indiceResaltado >= 0 && productosSugeridos[indiceResaltado]
-                      ? `opcion-prod-${productosSugeridos[indiceResaltado].id}`
-                      : undefined
-                  }
-                  aria-required="true"
-                  aria-invalid={Boolean(errores.productoId)}
-                  aria-describedby={errores.productoId ? 'error-mov-producto' : undefined}
-                  disabled={cargando}
-                  value={textoProducto}
-                  onFocus={() => setListaAbierta(true)}
-                  onChange={(e) => {
-                    setTextoProducto(e.target.value);
-                    setProductoId('');
-                    setListaAbierta(true);
-                    setIndiceResaltado(0);
-                    setErrorRegistro(null);
-                    setMensajeExito(null);
-                    if (errores.productoId) {
-                      setErrores((prev) => ({...prev, productoId: undefined}));
-                    }
-                  }}
-                  onKeyDown={manejarTeclasAutocompletado}
-                  placeholder={
-                    cargando
-                      ? 'Cargando productos...'
-                      : 'Escribe para buscar un producto...'
-                  }
-                  className={`w-full min-h-[44px] pl-3 pr-10 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border disabled:bg-[#f4f6f8] ${
-                    errores.productoId
-                      ? 'border-[#b91c1c] focus:border-[#b91c1c]'
-                      : 'border-[#d8e0e8] focus:border-[#146c43]'
-                  }`}
-                />
-
-                {textoProducto !== '' && !cargando && (
-                  <button
-                    type="button"
-                    onClick={limpiarProductoSeleccionado}
-                    aria-label="Limpiar producto seleccionado"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#52606d] hover:text-[#16202a] cursor-pointer"
-                  >
-                    <X aria-hidden="true" className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              {listaAbierta && !cargando && (
-                <ul
-                  id="lista-productos-mov"
-                  role="listbox"
-                  aria-label="Productos disponibles"
-                  className="absolute z-20 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-[#d8e0e8] divide-y divide-[#eef2f6]"
-                >
-                  {productosSugeridos.length === 0 ? (
-                    <li className="px-3 py-2.5 text-sm text-[#52606d]">
-                      No hay productos que coincidan con «{textoProducto}».
-                    </li>
-                  ) : (
-                    productosSugeridos.map((prod, idx) => {
-                      const seleccionado = String(prod.id) === productoId;
-                      const resaltado = idx === indiceResaltado;
-                      return (
-                        <li
-                          key={prod.id}
-                          id={`opcion-prod-${prod.id}`}
-                          role="option"
-                          aria-selected={seleccionado}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            seleccionarProducto(prod);
-                          }}
-                          className={`px-3 py-2.5 text-sm flex items-center justify-between gap-3 cursor-pointer ${
-                            resaltado
-                              ? 'bg-[#f4f8f6] text-[#146c43]'
-                              : seleccionado
-                                ? 'bg-[#fafbfc] font-medium text-[#16202a]'
-                                : 'text-[#16202a] hover:bg-[#f9fafb]'
-                          }`}
-                        >
-                          <span className="truncate">{prod.nombre}</span>
-                          <span
-                            className={`text-xs font-mono tabular-nums shrink-0 ${
-                              prod.stock_bajo ? 'text-[#b91c1c]' : 'text-[#52606d]'
-                            }`}
+                    <Autocomplete
+                      id="movimiento-producto"
+                      disabled={cargando}
+                      options={productos}
+                      value={productoSeleccionado}
+                      onChange={(_, nuevoValor) => {
+                        setProductoId(nuevoValor ? String(nuevoValor.id) : '');
+                        setErrorRegistro(null);
+                        setMensajeExito(null);
+                        if (errores.productoId) {
+                          setErrores((prev) => ({...prev, productoId: undefined}));
+                        }
+                      }}
+                      getOptionLabel={(opcion) =>
+                        `${opcion.nombre} (stock: ${opcion.stock_actual})`
+                      }
+                      isOptionEqualToValue={(a, b) => String(a.id) === String(b.id)}
+                      filterOptions={(opciones, estado) => {
+                        const termino = normalizarTexto(estado.inputValue.trim());
+                        if (termino === '') {
+                          return opciones;
+                        }
+                        return opciones.filter((op) =>
+                          normalizarTexto(op.nombre).includes(termino),
+                        );
+                      }}
+                      noOptionsText="No hay productos que coincidan con la búsqueda."
+                      renderOption={(props, opcion) => {
+                        const {key, ...restProps} = props;
+                        return (
+                          <Box
+                            component="li"
+                            key={key}
+                            {...restProps}
+                            sx={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 1.5,
+                              py: 1,
+                              px: 1.5,
+                            }}
                           >
-                            stock: {prod.stock_actual}
-                          </span>
-                        </li>
-                      );
-                    })
-                  )}
-                </ul>
-              )}
+                            <Typography variant="body2" noWrap sx={{fontWeight: 500}}>
+                              {opcion.nombre}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              className="font-mono-num"
+                              sx={{
+                                flexShrink: 0,
+                                fontWeight: 600,
+                                color: opcion.stock_bajo
+                                  ? '#b45309'
+                                  : PALETA.charcoalBlue,
+                              }}
+                            >
+                              stock: {opcion.stock_actual}
+                            </Typography>
+                          </Box>
+                        );
+                      }}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          error={Boolean(errores.productoId)}
+                          placeholder={
+                            cargando
+                              ? 'Cargando productos...'
+                              : 'Escribe para buscar un producto...'
+                          }
+                          slotProps={{
+                            ...params.slotProps,
+                            htmlInput: {
+                              ...params.slotProps.htmlInput,
+                              'aria-required': 'true',
+                            },
+                            input: {
+                              ...params.slotProps.input,
+                              sx: {minHeight: 44},
+                            },
+                          }}
+                        />
+                      )}
+                    />
+                    {errores.productoId && (
+                      <FormHelperText>{errores.productoId}</FormHelperText>
+                    )}
+                  </FormControl>
 
-              {errores.productoId && (
-                <p
-                  id="error-mov-producto"
-                  className="mt-1.5 text-xs font-medium text-[#b91c1c]"
-                >
-                  {errores.productoId}
-                </p>
-              )}
-            </div>
+                  <Box>
+                    <Typography
+                      component="span"
+                      sx={{
+                        display: 'block',
+                        mb: 0.75,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: PALETA.charcoalBlue,
+                      }}
+                    >
+                      Tipo{' '}
+                      <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                        *
+                      </Box>
+                    </Typography>
 
-            <div>
-              <span className="block text-sm font-medium text-[#16202a]">
-                Tipo{' '}
-                <span className="text-[#b91c1c]" aria-hidden="true">
-                  *
-                </span>
-              </span>
-              <div
-                role="radiogroup"
-                aria-label="Tipo de movimiento"
-                className="mt-1.5 grid grid-cols-2 border border-[#d8e0e8] bg-[#fafbfc]"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={tipo === 'entrada'}
-                  onClick={() => {
-                    setTipo('entrada');
-                    setErrorRegistro(null);
-                    setMensajeExito(null);
-                  }}
-                  className={`min-h-[44px] px-3 py-2 text-sm font-medium transition-colors cursor-pointer focus-visible:relative focus-visible:z-10 ${
-                    tipo === 'entrada'
-                      ? 'bg-[#146c43] text-white'
-                      : 'text-[#52606d] hover:text-[#16202a]'
-                  }`}
-                >
-                  Entrada
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={tipo === 'salida'}
-                  onClick={() => {
-                    setTipo('salida');
-                    setErrorRegistro(null);
-                    setMensajeExito(null);
-                  }}
-                  className={`min-h-[44px] px-3 py-2 text-sm font-medium border-l border-[#d8e0e8] transition-colors cursor-pointer focus-visible:relative focus-visible:z-10 ${
-                    tipo === 'salida'
-                      ? 'bg-[#16202a] text-white'
-                      : 'text-[#52606d] hover:text-[#16202a]'
-                  }`}
-                >
-                  Salida
-                </button>
-              </div>
-            </div>
+                    <ToggleButtonGroup
+                      exclusive
+                      fullWidth
+                      value={tipo}
+                      aria-label="Tipo de movimiento"
+                      onChange={(_, nuevoTipo: TipoMovimiento | null) => {
+                        if (nuevoTipo) {
+                          setTipo(nuevoTipo);
+                          setErrorRegistro(null);
+                          setMensajeExito(null);
+                        }
+                      }}
+                    >
+                      <ToggleButton
+                        value="entrada"
+                        sx={{
+                          minHeight: 44,
+                          fontWeight: 700,
+                          textTransform: 'none',
+                          '&.Mui-selected': {
+                            bgcolor: PALETA.yellowGreen,
+                            color: PALETA.graphite,
+                            '&:hover': {bgcolor: '#88b13d'},
+                          },
+                        }}
+                      >
+                        Entrada
+                      </ToggleButton>
+                      <ToggleButton
+                        value="salida"
+                        sx={{
+                          minHeight: 44,
+                          fontWeight: 700,
+                          textTransform: 'none',
+                          '&.Mui-selected': {
+                            bgcolor: PALETA.carrotOrange,
+                            color: PALETA.graphite,
+                            '&:hover': {bgcolor: '#d87e00'},
+                          },
+                        }}
+                      >
+                        Salida
+                      </ToggleButton>
+                    </ToggleButtonGroup>
+                  </Box>
 
-            <div>
-              <label
-                htmlFor="movimiento-cantidad"
-                className="block text-sm font-medium text-[#16202a]"
-              >
-                Cantidad{' '}
-                <span className="text-[#b91c1c]" aria-hidden="true">
-                  *
-                </span>
-              </label>
-              <input
-                id="movimiento-cantidad"
-                type="text"
-                inputMode="numeric"
-                value={cantidad}
-                onChange={(e) => {
-                  setCantidad(e.target.value);
-                  setErrorRegistro(null);
-                  setMensajeExito(null);
-                  if (errores.cantidad) {
-                    setErrores((prev) => ({...prev, cantidad: undefined}));
-                  }
-                }}
-                placeholder="Ej. 5"
-                aria-required="true"
-                aria-invalid={Boolean(errores.cantidad)}
-                aria-describedby={errores.cantidad ? 'error-mov-cantidad' : undefined}
-                className={`mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d] bg-white border ${
-                  errores.cantidad
-                    ? 'border-[#b91c1c] focus:border-[#b91c1c]'
-                    : 'border-[#d8e0e8] focus:border-[#146c43]'
-                }`}
-              />
-              {errores.cantidad && (
-                <p
-                  id="error-mov-cantidad"
-                  className="mt-1.5 text-xs font-medium text-[#b91c1c]"
-                >
-                  {errores.cantidad}
-                </p>
-              )}
-            </div>
+                  <FormControl fullWidth error={Boolean(errores.cantidad)}>
+                    <FormLabel
+                      htmlFor="movimiento-cantidad"
+                      sx={{
+                        mb: 0.75,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: PALETA.charcoalBlue,
+                      }}
+                    >
+                      Cantidad{' '}
+                      <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                        *
+                      </Box>
+                    </FormLabel>
+                    <TextField
+                      id="movimiento-cantidad"
+                      fullWidth
+                      value={cantidad}
+                      onChange={(e) => {
+                        setCantidad(e.target.value);
+                        setErrorRegistro(null);
+                        setMensajeExito(null);
+                        if (errores.cantidad) {
+                          setErrores((prev) => ({...prev, cantidad: undefined}));
+                        }
+                      }}
+                      placeholder="Ej. 5"
+                      error={Boolean(errores.cantidad)}
+                      helperText={errores.cantidad}
+                      slotProps={{
+                        htmlInput: {
+                          inputMode: 'numeric',
+                          'aria-required': 'true',
+                          className: 'font-mono-num',
+                        },
+                        input: {
+                          sx: {minHeight: 44},
+                        },
+                      }}
+                    />
+                  </FormControl>
 
-            <div>
-              <label
-                htmlFor="movimiento-nota"
-                className="block text-sm font-medium text-[#16202a]"
-              >
-                Nota <span className="font-normal text-[#52606d]">(opcional)</span>
-              </label>
-              <input
-                id="movimiento-nota"
-                type="text"
-                value={nota}
-                onChange={(e) => {
-                  setNota(e.target.value);
-                  setMensajeExito(null);
-                }}
-                placeholder="Ej. Compra al proveedor o venta"
-                className="mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border border-[#d8e0e8] focus:border-[#146c43]"
-              />
-            </div>
+                  <FormControl fullWidth>
+                    <FormLabel
+                      htmlFor="movimiento-nota"
+                      sx={{
+                        mb: 0.75,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: PALETA.charcoalBlue,
+                      }}
+                    >
+                      Nota{' '}
+                      <Box component="span" sx={{fontWeight: 400, color: 'text.secondary'}}>
+                        (opcional)
+                      </Box>
+                    </FormLabel>
+                    <TextField
+                      id="movimiento-nota"
+                      fullWidth
+                      value={nota}
+                      onChange={(e) => {
+                        setNota(e.target.value);
+                        setMensajeExito(null);
+                      }}
+                      placeholder="Ej. Compra al proveedor o venta"
+                      slotProps={{
+                        input: {
+                          sx: {minHeight: 44},
+                        },
+                      }}
+                    />
+                  </FormControl>
 
-            <div className="pt-1 flex justify-end">
-              <button
-                type="submit"
-                disabled={registrando}
-                className="min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] disabled:opacity-60 transition-colors cursor-pointer"
-              >
-                {registrando ? 'Registrando...' : 'Registrar'}
-              </button>
-            </div>
-          </form>
+                  <Box sx={{pt: 0.5, display: 'flex', justifyContent: 'flex-end'}}>
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      color="primary"
+                      disabled={registrando}
+                      sx={{minHeight: 44, px: 3.5}}
+                    >
+                      {registrando ? 'Registrando...' : 'Registrar'}
+                    </Button>
+                  </Box>
+                </Stack>
+              </Box>
+            </CardContent>
+          </Card>
 
           {errorRegistro && (
-            <div
-              role="alert"
-              className="mt-4 p-4 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-sm flex items-start gap-2.5"
-            >
-              <AlertTriangle aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>{errorRegistro}</span>
-            </div>
+            <Alert severity="error" sx={{mt: 2}}>
+              {errorRegistro}
+            </Alert>
           )}
+        </Grid>
 
-          {mensajeExito && !errorRegistro && (
-            <div
-              role="status"
-              className="mt-4 p-3.5 bg-[#f4f8f6] border border-[#cde0d5] text-[#146c43] text-sm font-medium"
+        {/* Historial */}
+        <Grid size={{xs: 12, lg: 7}}>
+          <Card sx={{borderTop: `4px solid ${PALETA.charcoalBlue}`}}>
+            <Box
+              sx={{
+                px: {xs: 2, sm: 3},
+                py: 2,
+                bgcolor: '#f8fbfd',
+                borderBottom: `1px solid ${PALETA.border}`,
+                display: 'flex',
+                flexDirection: {xs: 'column', sm: 'row'},
+                alignItems: {sm: 'flex-end'},
+                justifyContent: 'space-between',
+                gap: 2,
+              }}
             >
-              {mensajeExito}
-            </div>
-          )}
-        </div>
+              <Box>
+                <Typography
+                  variant="subtitle2"
+                  sx={{fontWeight: 700, color: PALETA.charcoalBlue}}
+                >
+                  Historial de movimientos
+                </Typography>
+                <Typography variant="caption" className="font-mono-num" color="text.secondary">
+                  {cargando
+                    ? '—'
+                    : filtroHistorialProducto
+                      ? `${movimientosFiltrados.length} de ${movimientos.length} registros`
+                      : `${movimientos.length} registros`}
+                </Typography>
+              </Box>
 
-        {/* Columna derecha: historial del más reciente al más antiguo */}
-        <div className="lg:col-span-7 bg-white border border-[#d8e0e8]">
-          <div className="px-4 sm:px-5 py-3.5 border-b border-[#d8e0e8] bg-[#fafbfc] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-[#16202a]">
-                Historial de movimientos
-              </h3>
-              <p className="mt-0.5 text-xs font-mono tabular-nums text-[#52606d]">
-                {cargando
-                  ? '—'
-                  : filtroHistorialProducto
-                    ? `${movimientosFiltrados.length} de ${movimientos.length} registros`
-                    : `${movimientos.length} registros`}
-              </p>
-            </div>
+              <FormControl sx={{minWidth: {sm: 240}}}>
+                <FormLabel
+                  htmlFor="filtro-historial-producto"
+                  sx={{
+                    mb: 0.5,
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: PALETA.charcoalBlue,
+                  }}
+                >
+                  Filtrar por producto
+                </FormLabel>
+                <Select
+                  id="filtro-historial-producto"
+                  size="small"
+                  displayEmpty
+                  value={filtroHistorialProducto}
+                  onChange={(e) => {
+                    setFiltroHistorialProducto(String(e.target.value));
+                    setMovimientoAAnular(null);
+                    setErrorAnulacion(null);
+                  }}
+                  sx={{minHeight: 40}}
+                  renderValue={(valor) => {
+                    if (!valor) {
+                      return 'Todos los productos';
+                    }
+                    const prod = mapaProductos.get(String(valor));
+                    return prod ? prod.nombre : 'Todos los productos';
+                  }}
+                >
+                  <MenuItem value="">Todos los productos</MenuItem>
+                  {productos.map((prod) => (
+                    <MenuItem key={prod.id} value={String(prod.id)}>
+                      {prod.nombre}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
 
-            <div className="sm:w-64">
-              <label
-                htmlFor="filtro-historial-producto"
-                className="block text-xs font-medium text-[#16202a] mb-1"
-              >
-                Filtrar por producto
-              </label>
-              <select
-                id="filtro-historial-producto"
-                value={filtroHistorialProducto}
-                onChange={(e) => {
-                  setFiltroHistorialProducto(e.target.value);
-                  setMovimientoAAnular(null);
-                  setErrorAnulacion(null);
-                }}
-                className="w-full min-h-[40px] px-3 py-1.5 text-xs sm:text-sm text-[#16202a] bg-white border border-[#d8e0e8] focus:border-[#146c43] cursor-pointer"
-              >
-                <option value="">Todos los productos</option>
-                {productos.map((prod) => (
-                  <option key={prod.id} value={String(prod.id)}>
-                    {prod.nombre}
-                  </option>
+            {cargando ? (
+              <Stack divider={<Divider />} sx={{p: 2}} aria-busy="true">
+                {[0, 1, 2, 3].map((fila) => (
+                  <Box
+                    key={fila}
+                    sx={{py: 1.5, display: 'flex', justifyContent: 'space-between', gap: 2}}
+                  >
+                    <Skeleton variant="rounded" width={160} height={22} />
+                    <Skeleton variant="rounded" width={90} height={22} />
+                  </Box>
                 ))}
-              </select>
-            </div>
-          </div>
+              </Stack>
+            ) : movimientos.length === 0 ? (
+              <Box sx={{px: 3, py: 6, textAlign: 'center'}}>
+                <Typography variant="body2" color="text.primary" sx={{fontWeight: 600}}>
+                  Todavía no hay movimientos registrados.
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{mt: 0.5}}>
+                  Registra una entrada o una salida en el formulario para ver el historial.
+                </Typography>
+              </Box>
+            ) : movimientosFiltrados.length === 0 ? (
+              <Box sx={{px: 3, py: 6, textAlign: 'center'}}>
+                <Typography variant="body2" color="text.primary" sx={{fontWeight: 600}}>
+                  Este producto no tiene movimientos registrados todavía.
+                </Typography>
+                <Button
+                  type="button"
+                  variant="outlined"
+                  color="primary"
+                  onClick={() => setFiltroHistorialProducto('')}
+                  sx={{mt: 2, minHeight: 40}}
+                >
+                  Ver todos los movimientos
+                </Button>
+              </Box>
+            ) : (
+              <>
+                <TableContainer sx={{display: {xs: 'none', md: 'block'}}}>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{pl: 3}}>Fecha</TableCell>
+                        <TableCell>Producto</TableCell>
+                        <TableCell>Tipo</TableCell>
+                        <TableCell align="right">Cantidad</TableCell>
+                        <TableCell>Nota</TableCell>
+                        <TableCell align="right" sx={{pr: 3}}>
+                          Acción
+                        </TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {movimientosFiltrados.map((mov) => {
+                        const prod = mapaProductos.get(String(mov.producto_id));
+                        const esEntrada = mov.tipo === 'entrada';
+                        const confirmando =
+                          movimientoAAnular &&
+                          String(movimientoAAnular.id) === String(mov.id);
 
-          {avisoHistorial && (
-            <div
-              role="status"
-              className="px-4 sm:px-5 py-3 bg-[#f4f8f6] border-b border-[#cde0d5] text-[#146c43] text-xs sm:text-sm font-medium flex items-center justify-between gap-3"
-            >
-              <span>{avisoHistorial}</span>
-              <button
-                type="button"
-                onClick={() => setAvisoHistorial(null)}
-                className="text-xs underline underline-offset-2 cursor-pointer shrink-0"
-              >
-                Cerrar
-              </button>
-            </div>
-          )}
-
-          {cargando ? (
-            <div className="divide-y divide-[#d8e0e8]" aria-busy="true">
-              {[0, 1, 2, 3].map((fila) => (
-                <div key={fila} className="px-4 sm:px-5 py-3.5 flex justify-between gap-4">
-                  <div className="h-4 w-36 bg-[#e9eef3] animate-pulse" />
-                  <div className="h-4 w-20 bg-[#e9eef3] animate-pulse" />
-                </div>
-              ))}
-            </div>
-          ) : movimientos.length === 0 ? (
-            <div className="px-5 py-10 text-center">
-              <p className="text-sm font-medium text-[#16202a]">
-                Todavía no hay movimientos registrados.
-              </p>
-              <p className="mt-1 text-sm text-[#52606d]">
-                Registra una entrada o una salida en el formulario para ver el historial.
-              </p>
-            </div>
-          ) : movimientosFiltrados.length === 0 ? (
-            <div className="px-5 py-10 text-center">
-              <p className="text-sm font-medium text-[#16202a]">
-                Este producto no tiene movimientos registrados todavía.
-              </p>
-              <button
-                type="button"
-                onClick={() => setFiltroHistorialProducto('')}
-                className="mt-3 min-h-[40px] px-4 py-2 text-xs font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] cursor-pointer"
-              >
-                Ver todos los movimientos
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-[#d8e0e8] text-xs font-semibold text-[#52606d] bg-[#fafbfc]">
-                      <th scope="col" className="py-3 pl-5 pr-3">
-                        Fecha
-                      </th>
-                      <th scope="col" className="py-3 px-3">
-                        Producto
-                      </th>
-                      <th scope="col" className="py-3 px-3">
-                        Tipo
-                      </th>
-                      <th scope="col" className="py-3 px-3 text-right">
-                        Cantidad
-                      </th>
-                      <th scope="col" className="py-3 px-3">
-                        Nota
-                      </th>
-                      <th scope="col" className="py-3 pl-3 pr-5 text-right">
-                        Acción
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#d8e0e8] text-sm">
-                    {movimientosFiltrados.map((mov) => {
-                      const prod = mapaProductos.get(String(mov.producto_id));
-                      const esEntrada = mov.tipo === 'entrada';
-                      const confirmando =
-                        movimientoAAnular &&
-                        String(movimientoAAnular.id) === String(mov.id);
-
-                      return (
-                        <Fragment key={mov.id}>
-                          <tr className="hover:bg-[#f9fafb] transition-colors">
-                            <td className="py-3 pl-5 pr-3 font-mono tabular-nums text-xs text-[#52606d] whitespace-nowrap">
-                              {formatearFecha(mov.creado_en)}
-                            </td>
-                            <td className="py-3 px-3 font-medium text-[#16202a]">
-                              {prod ? prod.nombre : `Producto #${mov.producto_id}`}
-                            </td>
-                            <td
-                              className={`py-3 px-3 font-medium whitespace-nowrap ${
-                                esEntrada ? 'text-[#146c43]' : 'text-[#b91c1c]'
-                              }`}
-                            >
-                              {esEntrada ? 'Entrada' : 'Salida'}
-                            </td>
-                            <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#16202a]">
-                              {mov.cantidad}
-                            </td>
-                            <td className="py-3 px-3 text-[#52606d]">
-                              {mov.nota && mov.nota.trim() !== '' ? mov.nota : '—'}
-                            </td>
-                            <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setErrorAnulacion(null);
-                                  setMovimientoAAnular(confirmando ? null : mov);
+                        return (
+                          <Fragment key={mov.id}>
+                            <TableRow hover>
+                              <TableCell
+                                className="font-mono-num"
+                                sx={{
+                                  pl: 3,
+                                  fontSize: '0.75rem',
+                                  color: PALETA.charcoalBlue,
+                                  whiteSpace: 'nowrap',
                                 }}
-                                aria-expanded={Boolean(confirmando)}
-                                className={`min-h-[32px] min-w-[44px] px-2.5 py-1 text-xs font-medium border transition-colors cursor-pointer ${
-                                  confirmando
-                                    ? 'bg-[#fef2f2] border-[#b91c1c] text-[#b91c1c]'
-                                    : 'bg-white border-[#d8e0e8] text-[#16202a] hover:border-[#b91c1c] hover:text-[#b91c1c]'
-                                }`}
                               >
-                                Anular
-                              </button>
-                            </td>
-                          </tr>
-                          {confirmando && (
-                            <tr>
-                              <td colSpan={6} className="p-0">
-                                {renderConfirmacionAnular(mov)}
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                                {formatearFecha(mov.creado_en)}
+                              </TableCell>
+                              <TableCell sx={{fontWeight: 600}}>
+                                {prod ? prod.nombre : `Producto #${mov.producto_id}`}
+                              </TableCell>
+                              <TableCell sx={{whiteSpace: 'nowrap'}}>
+                                <Chip
+                                  size="small"
+                                  label={esEntrada ? 'Entrada' : 'Salida'}
+                                  sx={{
+                                    bgcolor: esEntrada ? '#eef7dc' : '#fff0d6',
+                                    color: esEntrada ? '#3b5709' : '#9a4f00',
+                                    border: `1px solid ${
+                                      esEntrada ? PALETA.yellowGreen : PALETA.carrotOrange
+                                    }`,
+                                  }}
+                                />
+                              </TableCell>
+                              <TableCell
+                                align="right"
+                                className="font-mono-num"
+                                sx={{fontWeight: 700}}
+                              >
+                                {mov.cantidad}
+                              </TableCell>
+                              <TableCell sx={{color: PALETA.charcoalBlue}}>
+                                {mov.nota && mov.nota.trim() !== '' ? mov.nota : '—'}
+                              </TableCell>
+                              <TableCell align="right" sx={{pr: 3, whiteSpace: 'nowrap'}}>
+                                <Button
+                                  type="button"
+                                  size="small"
+                                  variant="outlined"
+                                  color={confirmando ? 'error' : 'info'}
+                                  onClick={() => {
+                                    setErrorAnulacion(null);
+                                    setMovimientoAAnular(confirmando ? null : mov);
+                                  }}
+                                  aria-expanded={Boolean(confirmando)}
+                                  sx={{minHeight: 34, minWidth: 44, fontSize: '0.78rem'}}
+                                >
+                                  Anular
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                            {confirmando && (
+                              <TableRow>
+                                <TableCell colSpan={6} sx={{p: 0}}>
+                                  {renderConfirmacionAnular(mov)}
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
 
-              <ul className="md:hidden divide-y divide-[#d8e0e8]">
-                {movimientosFiltrados.map((mov) => {
-                  const prod = mapaProductos.get(String(mov.producto_id));
-                  const esEntrada = mov.tipo === 'entrada';
-                  const confirmando =
-                    movimientoAAnular && String(movimientoAAnular.id) === String(mov.id);
+                <Stack divider={<Divider />} sx={{display: {xs: 'flex', md: 'none'}}}>
+                  {movimientosFiltrados.map((mov) => {
+                    const prod = mapaProductos.get(String(mov.producto_id));
+                    const esEntrada = mov.tipo === 'entrada';
+                    const confirmando =
+                      movimientoAAnular &&
+                      String(movimientoAAnular.id) === String(mov.id);
 
-                  return (
-                    <li key={mov.id}>
-                      <div className="p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-[15px] font-medium text-[#16202a]">
-                              {prod ? prod.nombre : `Producto #${mov.producto_id}`}
-                            </p>
-                            <p className="mt-0.5 text-xs font-mono tabular-nums text-[#52606d]">
-                              {formatearFecha(mov.creado_en)}
-                            </p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span
-                              className={`block text-xs font-medium ${
-                                esEntrada ? 'text-[#146c43]' : 'text-[#b91c1c]'
-                              }`}
-                            >
-                              {esEntrada ? 'Entrada' : 'Salida'}
-                            </span>
-                            <span className="font-mono tabular-nums text-sm font-semibold text-[#16202a]">
-                              {mov.cantidad}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="mt-2.5 flex items-center justify-between gap-3">
-                          <p className="text-xs text-[#52606d]">
-                            {mov.nota && mov.nota.trim() !== '' ? mov.nota : 'Sin nota'}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setErrorAnulacion(null);
-                              setMovimientoAAnular(confirmando ? null : mov);
+                    return (
+                      <Box key={mov.id}>
+                        <Box sx={{p: 2}}>
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              justifyContent: 'space-between',
+                              gap: 1.5,
                             }}
-                            aria-expanded={Boolean(confirmando)}
-                            className={`min-h-[36px] min-w-[44px] px-3 py-1.5 text-xs font-medium border transition-colors shrink-0 cursor-pointer ${
-                              confirmando
-                                ? 'bg-[#fef2f2] border-[#b91c1c] text-[#b91c1c]'
-                                : 'bg-white border-[#d8e0e8] text-[#16202a] hover:border-[#b91c1c] hover:text-[#b91c1c]'
-                            }`}
                           >
-                            Anular
-                          </button>
-                        </div>
-                      </div>
+                            <Box>
+                              <Typography variant="subtitle2" sx={{fontWeight: 700}}>
+                                {prod ? prod.nombre : `Producto #${mov.producto_id}`}
+                              </Typography>
+                              <Typography
+                                variant="caption"
+                                className="font-mono-num"
+                                color="text.secondary"
+                              >
+                                {formatearFecha(mov.creado_en)}
+                              </Typography>
+                            </Box>
+                            <Box sx={{textAlign: 'right', flexShrink: 0}}>
+                              <Chip
+                                size="small"
+                                label={esEntrada ? 'Entrada' : 'Salida'}
+                                sx={{
+                                  mb: 0.5,
+                                  bgcolor: esEntrada ? '#eef7dc' : '#fff0d6',
+                                  color: esEntrada ? '#3b5709' : '#9a4f00',
+                                  border: `1px solid ${
+                                    esEntrada ? PALETA.yellowGreen : PALETA.carrotOrange
+                                  }`,
+                                }}
+                              />
+                              <Typography
+                                variant="body2"
+                                className="font-mono-num"
+                                sx={{fontWeight: 700}}
+                              >
+                                {mov.cantidad}
+                              </Typography>
+                            </Box>
+                          </Box>
 
-                      {renderConfirmacionAnular(mov)}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </div>
-      </div>
-    </section>
+                          <Box
+                            sx={{
+                              mt: 1.5,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 1.5,
+                            }}
+                          >
+                            <Typography variant="caption" color="text.secondary">
+                              {mov.nota && mov.nota.trim() !== '' ? mov.nota : 'Sin nota'}
+                            </Typography>
+                            <Button
+                              type="button"
+                              size="small"
+                              variant="outlined"
+                              color={confirmando ? 'error' : 'info'}
+                              onClick={() => {
+                                setErrorAnulacion(null);
+                                setMovimientoAAnular(confirmando ? null : mov);
+                              }}
+                              aria-expanded={Boolean(confirmando)}
+                              sx={{minHeight: 38, minWidth: 44, flexShrink: 0}}
+                            >
+                              Anular
+                            </Button>
+                          </Box>
+                        </Box>
+
+                        {renderConfirmacionAnular(mov)}
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              </>
+            )}
+          </Card>
+        </Grid>
+      </Grid>
+
+      <Snackbar
+        open={Boolean((mensajeExito && !errorRegistro) || avisoHistorial)}
+        autoHideDuration={4500}
+        onClose={() => {
+          setMensajeExito(null);
+          setAvisoHistorial(null);
+        }}
+        anchorOrigin={{vertical: 'bottom', horizontal: 'right'}}
+      >
+        <Alert
+          onClose={() => {
+            setMensajeExito(null);
+            setAvisoHistorial(null);
+          }}
+          severity="success"
+          icon={<CheckCircleRoundedIcon />}
+          sx={{
+            bgcolor: PALETA.charcoalBlue,
+            color: '#ffffff',
+            border: `2px solid ${PALETA.yellowGreen}`,
+            boxShadow: '0 10px 28px rgba(46, 64, 87, 0.25)',
+            '& .MuiAlert-icon': {color: PALETA.yellowGreen},
+            '& .MuiAlert-action': {color: '#ffffff'},
+          }}
+        >
+          {avisoHistorial ?? mensajeExito}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }

@@ -1,8 +1,61 @@
-import {AlertTriangle, Download, Search} from 'lucide-react';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
+import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
+import {
+  Alert,
+  AlertTitle,
+  Box,
+  Button,
+  Card,
+  CardActionArea,
+  CardContent,
+  Chip,
+  Collapse,
+  Divider,
+  FormControl,
+  FormLabel,
+  Grid,
+  InputAdornment,
+  LinearProgress,
+  MenuItem,
+  Paper,
+  Select,
+  Skeleton,
+  Snackbar,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
 import {Fragment, type FormEvent, useCallback, useEffect, useMemo, useState} from 'react';
 import {supabase} from '../supabase';
+import {PALETA} from '../theme';
 import type {Categoria, ProductoVista, TipoMovimiento} from '../types';
+import {GraficoReposicion} from './GraficoReposicion';
 import {type ProductoVendidoMes, ResumenVentas} from './ResumenVentas';
+
+const HERO_IMAGE_PATH = '/src/assets/images/tienda_esquina_hero_1795879007217.jpg';
+
+function obtenerSaludo(): string {
+  const hora = new Date().getHours();
+  if (hora < 12) {
+    return 'Buenos días';
+  }
+  if (hora < 19) {
+    return 'Buenas tardes';
+  }
+  return 'Buenas noches';
+}
 
 function formatearPrecio(precio: number): string {
   const entero = Math.round(Number(precio) || 0);
@@ -37,6 +90,25 @@ function escaparCeldaCsv(valor: string | number): string {
   return seguro;
 }
 
+function calcularSaludStock(stockActual: number, stockMinimo: number): {
+  porcentaje: number;
+  color: string;
+} {
+  if (stockActual <= stockMinimo) {
+    const ratio = stockMinimo > 0 ? (stockActual / stockMinimo) * 45 : 15;
+    return {
+      porcentaje: Math.max(12, Math.min(48, Math.round(ratio))),
+      color: PALETA.carrotOrange,
+    };
+  }
+  const techo = Math.max(stockMinimo * 2, stockActual, 10);
+  const ratio = (stockActual / techo) * 100;
+  return {
+    porcentaje: Math.max(55, Math.min(100, Math.round(ratio))),
+    color: stockActual <= stockMinimo * 1.5 ? PALETA.pacificCyan : PALETA.yellowGreen,
+  };
+}
+
 interface MovimientoRapido {
   producto: ProductoVista;
   tipo: TipoMovimiento;
@@ -44,6 +116,7 @@ interface MovimientoRapido {
 
 interface VistaInventarioProps {
   onNuevoProducto: () => void;
+  onIrAMovimientos: () => void;
 }
 
 interface SalidaMes {
@@ -59,13 +132,17 @@ function acortarNombre(nombre: string, max: number = 18): string {
   return `${nombre.slice(0, max - 1).trimEnd()}…`;
 }
 
-export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
+export function VistaInventario({
+  onNuevoProducto,
+  onIrAMovimientos,
+}: VistaInventarioProps) {
   const [productos, setProductos] = useState<ProductoVista[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [totalMovimientos, setTotalMovimientos] = useState<number>(0);
   const [salidasMes, setSalidasMes] = useState<SalidaMes[]>([]);
   const [cargando, setCargando] = useState<boolean>(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [imagenHeroError, setImagenHeroError] = useState<boolean>(false);
 
   const [busqueda, setBusqueda] = useState<string>('');
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<string>('');
@@ -324,7 +401,9 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
       const nombreProducto = movimientoRapido.producto.nombre;
 
       cerrarMovimientoRapido();
-      setAvisoExito(`${etiquetaTipo} de ${cantidadNumero} registrada en ${nombreProducto}.`);
+      setAvisoExito(
+        `¡Listo! ${etiquetaTipo} de ${cantidadNumero} registrada en ${nombreProducto}.`,
+      );
       await cargarInventario();
     } catch (err) {
       const mensaje =
@@ -336,224 +415,568 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
   }
 
   function renderPanelRapido(producto: ProductoVista) {
-    if (
-      !movimientoRapido ||
-      String(movimientoRapido.producto.id) !== String(producto.id)
-    ) {
-      return null;
-    }
-
-    const esEntrada = movimientoRapido.tipo === 'entrada';
+    const estaAbierto = Boolean(
+      movimientoRapido &&
+        String(movimientoRapido.producto.id) === String(producto.id),
+    );
+    const esEntrada = movimientoRapido?.tipo === 'entrada';
     const sufijoId = String(producto.id);
 
     return (
-      <form
-        noValidate
-        onSubmit={guardarMovimientoRapido}
-        className="p-4 bg-[#fafbfc] border-t border-[#d8e0e8]"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <p className="text-sm font-semibold text-[#16202a]">
-            {esEntrada ? 'Entrada rápida' : 'Salida rápida'}: {producto.nombre}
-          </p>
-          <span className="text-xs font-mono tabular-nums text-[#52606d]">
-            Stock actual: {producto.stock_actual}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-          <div className="sm:col-span-3">
-            <label
-              htmlFor={`rapido-cantidad-${sufijoId}`}
-              className="block text-xs font-medium text-[#16202a] mb-1"
-            >
-              Cantidad{' '}
-              <span className="text-[#b91c1c]" aria-hidden="true">
-                *
-              </span>
-            </label>
-            <input
-              id={`rapido-cantidad-${sufijoId}`}
-              type="text"
-              inputMode="numeric"
-              value={cantidadRapida}
-              onChange={(e) => {
-                setCantidadRapida(e.target.value);
-                setErrorCantidadRapida(null);
-                setErrorRegistroRapido(null);
-              }}
-              placeholder="Ej. 2"
-              aria-required="true"
-              aria-invalid={Boolean(errorCantidadRapida)}
-              className={`w-full min-h-[42px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d] bg-white border ${
-                errorCantidadRapida ? 'border-[#b91c1c]' : 'border-[#d8e0e8]'
-              }`}
-            />
-          </div>
-
-          <div className="sm:col-span-5">
-            <label
-              htmlFor={`rapido-nota-${sufijoId}`}
-              className="block text-xs font-medium text-[#16202a] mb-1"
-            >
-              Nota <span className="font-normal text-[#52606d]">(opcional)</span>
-            </label>
-            <input
-              id={`rapido-nota-${sufijoId}`}
-              type="text"
-              value={notaRapida}
-              onChange={(e) => setNotaRapida(e.target.value)}
-              placeholder={esEntrada ? 'Ej. Pedido proveedor' : 'Ej. Venta mostrador'}
-              className="w-full min-h-[42px] px-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border border-[#d8e0e8]"
-            />
-          </div>
-
-          <div className="sm:col-span-4 flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={cerrarMovimientoRapido}
-              disabled={guardandoRapido}
-              className="min-h-[42px] px-3 py-2 text-xs font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={guardandoRapido}
-              className={`min-h-[42px] px-3.5 py-2 text-xs font-medium text-white disabled:opacity-60 transition-colors cursor-pointer ${
-                esEntrada
-                  ? 'bg-[#146c43] hover:bg-[#0f5232]'
-                  : 'bg-[#16202a] hover:bg-[#273545]'
-              }`}
-            >
-              {guardandoRapido
-                ? 'Guardando...'
-                : esEntrada
-                  ? 'Registrar entrada'
-                  : 'Registrar salida'}
-            </button>
-          </div>
-        </div>
-
-        {errorCantidadRapida && (
-          <p className="mt-2 text-xs font-medium text-[#b91c1c]">
-            {errorCantidadRapida}
-          </p>
-        )}
-
-        {errorRegistroRapido && (
-          <div
-            role="alert"
-            className="mt-3 p-3 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-xs font-medium flex items-start gap-2"
+      <Collapse in={estaAbierto} unmountOnExit>
+        <Paper
+          elevation={0}
+          component="form"
+          noValidate
+          onSubmit={guardarMovimientoRapido}
+          sx={{
+            p: 2.5,
+            borderRadius: 0,
+            bgcolor: '#f5f9fc',
+            borderTop: `1px solid ${PALETA.border}`,
+          }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              gap: 1,
+              mb: 2,
+            }}
           >
-            <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{errorRegistroRapido}</span>
-          </div>
-        )}
-      </form>
+            <Typography
+              variant="subtitle2"
+              sx={{fontWeight: 700, color: PALETA.charcoalBlue}}
+            >
+              {esEntrada ? 'Entrada rápida' : 'Salida rápida'}: {producto.nombre}
+            </Typography>
+            <Typography variant="caption" className="font-mono-num" color="text.secondary">
+              Stock actual: {producto.stock_actual}
+            </Typography>
+          </Box>
+
+          <Grid container spacing={2} sx={{alignItems: 'flex-end'}}>
+            <Grid size={{xs: 12, sm: 3}}>
+              <FormControl fullWidth error={Boolean(errorCantidadRapida)}>
+                <FormLabel
+                  htmlFor={`rapido-cantidad-${sufijoId}`}
+                  sx={{
+                    mb: 0.5,
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: PALETA.charcoalBlue,
+                  }}
+                >
+                  Cantidad{' '}
+                  <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                    *
+                  </Box>
+                </FormLabel>
+                <TextField
+                  id={`rapido-cantidad-${sufijoId}`}
+                  size="small"
+                  fullWidth
+                  value={cantidadRapida}
+                  onChange={(e) => {
+                    setCantidadRapida(e.target.value);
+                    setErrorCantidadRapida(null);
+                    setErrorRegistroRapido(null);
+                  }}
+                  placeholder="Ej. 2"
+                  error={Boolean(errorCantidadRapida)}
+                  slotProps={{
+                    htmlInput: {
+                      inputMode: 'numeric',
+                      'aria-required': 'true',
+                      className: 'font-mono-num',
+                    },
+                    input: {
+                      sx: {minHeight: 42},
+                    },
+                  }}
+                />
+              </FormControl>
+            </Grid>
+
+            <Grid size={{xs: 12, sm: 5}}>
+              <FormControl fullWidth>
+                <FormLabel
+                  htmlFor={`rapido-nota-${sufijoId}`}
+                  sx={{
+                    mb: 0.5,
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: PALETA.charcoalBlue,
+                  }}
+                >
+                  Nota{' '}
+                  <Box component="span" sx={{fontWeight: 400, color: 'text.secondary'}}>
+                    (opcional)
+                  </Box>
+                </FormLabel>
+                <TextField
+                  id={`rapido-nota-${sufijoId}`}
+                  size="small"
+                  fullWidth
+                  value={notaRapida}
+                  onChange={(e) => setNotaRapida(e.target.value)}
+                  placeholder={esEntrada ? 'Ej. Pedido proveedor' : 'Ej. Venta mostrador'}
+                  slotProps={{
+                    input: {
+                      sx: {minHeight: 42},
+                    },
+                  }}
+                />
+              </FormControl>
+            </Grid>
+
+            <Grid
+              size={{xs: 12, sm: 4}}
+              sx={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'flex-end',
+                gap: 1,
+              }}
+            >
+              <Button
+                type="button"
+                variant="outlined"
+                color="info"
+                onClick={cerrarMovimientoRapido}
+                disabled={guardandoRapido}
+                sx={{minHeight: 42}}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={guardandoRapido}
+                sx={{
+                  minHeight: 42,
+                  bgcolor: esEntrada ? PALETA.yellowGreen : PALETA.charcoalBlue,
+                  color: esEntrada ? PALETA.graphite : '#ffffff',
+                  '&:hover': {
+                    bgcolor: esEntrada ? '#88b13d' : '#223143',
+                  },
+                }}
+              >
+                {guardandoRapido
+                  ? 'Guardando...'
+                  : esEntrada
+                    ? 'Registrar entrada'
+                    : 'Registrar salida'}
+              </Button>
+            </Grid>
+          </Grid>
+
+          {errorCantidadRapida && (
+            <Typography
+              variant="caption"
+              color="error"
+              sx={{mt: 1, display: 'block', fontWeight: 600}}
+            >
+              {errorCantidadRapida}
+            </Typography>
+          )}
+
+          {errorRegistroRapido && (
+            <Alert severity="error" sx={{mt: 1.5}}>
+              {errorRegistroRapido}
+            </Alert>
+          )}
+        </Paper>
+      </Collapse>
     );
   }
 
-  return (
-    <section aria-labelledby="titulo-inventario">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h2
-            id="titulo-inventario"
-            className="text-2xl font-semibold tracking-tight text-[#16202a]"
-          >
-            Inventario
-          </h2>
-          <p className="mt-1 text-sm text-[#52606d]">
-            Existencias actuales y productos que requieren reposición.
-          </p>
-        </div>
+  const mensajeResumenHero = cargando
+    ? 'Consultando existencias y movimientos del día...'
+    : totalProductos === 0
+      ? 'Registra tu primer producto para empezar a controlar la vitrina.'
+      : totalStockBajo > 0
+        ? `Tienes ${totalProductos} productos en vitrina; ${totalStockBajo} necesitan reposición pronto.`
+        : `Tus ${totalProductos} productos están surtidos y en nivel óptimo para atender hoy.`;
 
-        <button
-          type="button"
-          onClick={onNuevoProducto}
-          className="min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Nuevo producto
-        </button>
-      </div>
+  return (
+    <Box component="section" aria-labelledby="titulo-inventario">
+      {/* Tarjeta de bienvenida moderna y cálida */}
+      <Card
+        sx={{
+          mb: 3,
+          border: 'none',
+          background: `linear-gradient(135deg, ${PALETA.charcoalBlue} 0%, #1d5d77 56%, ${PALETA.pacificCyan} 100%)`,
+          color: '#ffffff',
+          overflow: 'hidden',
+          boxShadow: '0 14px 36px rgba(46, 64, 87, 0.18)',
+        }}
+      >
+        <Grid container sx={{alignItems: 'stretch'}}>
+          <Grid
+            size={{xs: 12, md: 7}}
+            sx={{
+              p: {xs: 3, sm: 4},
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+            }}
+          >
+            <Typography
+              variant="caption"
+              sx={{
+                color: PALETA.yellowGreen,
+                fontWeight: 700,
+                fontSize: '0.85rem',
+                letterSpacing: '0.01em',
+              }}
+            >
+              {obtenerSaludo()} · Tu tienda al día
+            </Typography>
+
+            <Typography
+              id="titulo-inventario"
+              variant="h4"
+              component="h2"
+              sx={{
+                mt: 0.75,
+                color: '#ffffff',
+                fontSize: {xs: '1.6rem', sm: '2rem'},
+                lineHeight: 1.15,
+                textWrap: 'balance',
+              }}
+            >
+              Inventario listo para cada venta
+            </Typography>
+
+            <Typography
+              variant="body2"
+              sx={{
+                mt: 1.25,
+                color: 'rgba(255, 255, 255, 0.88)',
+                maxWidth: 500,
+                lineHeight: 1.55,
+              }}
+            >
+              {mensajeResumenHero}
+            </Typography>
+
+            <Box
+              sx={{
+                mt: 2.75,
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 1.5,
+              }}
+            >
+              <Button
+                type="button"
+                variant="contained"
+                color="secondary"
+                startIcon={<AddRoundedIcon />}
+                onClick={onNuevoProducto}
+                sx={{
+                  minHeight: 46,
+                  px: 2.75,
+                  fontWeight: 700,
+                  color: PALETA.graphite,
+                  '&:hover': {
+                    transform: 'translateY(-1px)',
+                    bgcolor: '#f7ab3b',
+                  },
+                }}
+              >
+                Nuevo producto
+              </Button>
+
+              <Button
+                type="button"
+                variant="outlined"
+                startIcon={<SwapHorizRoundedIcon />}
+                onClick={onIrAMovimientos}
+                sx={{
+                  minHeight: 46,
+                  px: 2.5,
+                  color: '#ffffff',
+                  borderColor: 'rgba(255, 255, 255, 0.45)',
+                  bgcolor: 'rgba(255, 255, 255, 0.08)',
+                  '&:hover': {
+                    borderColor: '#ffffff',
+                    bgcolor: 'rgba(255, 255, 255, 0.16)',
+                  },
+                }}
+              >
+                Registrar movimiento
+              </Button>
+            </Box>
+          </Grid>
+
+          <Grid
+            size={{xs: 12, md: 5}}
+            sx={{
+              display: {xs: 'none', sm: 'flex'},
+              p: {sm: 2.5, md: 2.5},
+              pl: {md: 0},
+              alignItems: 'center',
+            }}
+          >
+            {!imagenHeroError ? (
+              <Box
+                component="img"
+                src={HERO_IMAGE_PATH}
+                referrerPolicy="no-referrer"
+                alt="Ilustración del mostrador y estanterías surtidas de Tienda La Esquina"
+                onError={() => setImagenHeroError(true)}
+                sx={{
+                  width: '100%',
+                  height: {sm: 200, md: '100%'},
+                  maxHeight: 250,
+                  objectFit: 'cover',
+                  borderRadius: 3,
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  boxShadow: '0 10px 26px rgba(15, 23, 42, 0.25)',
+                }}
+              />
+            ) : (
+              <Box
+                aria-hidden="true"
+                sx={{
+                  width: '100%',
+                  height: 210,
+                  borderRadius: 3,
+                  bgcolor: 'rgba(255, 255, 255, 0.1)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <StorefrontRoundedIcon sx={{fontSize: 64, color: PALETA.carrotOrange}} />
+              </Box>
+            )}
+          </Grid>
+        </Grid>
+      </Card>
 
       {errorCarga && (
-        <div
-          role="alert"
-          className="mb-6 p-4 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] flex flex-wrap items-center justify-between gap-4"
+        <Alert
+          severity="error"
+          sx={{mb: 3}}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              variant="outlined"
+              onClick={() => void cargarInventario()}
+              sx={{minHeight: 40}}
+            >
+              Reintentar
+            </Button>
+          }
         >
-          <div>
-            <p className="text-sm font-semibold">No se pudo cargar el inventario</p>
-            <p className="mt-1 text-sm">{errorCarga}</p>
-            <p className="mt-1 text-xs text-[#7f1d1d]">
-              Verifica tu conexión a internet o la configuración de Supabase y pulsa «Reintentar».
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void cargarInventario()}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#b91c1c] bg-white border border-[#fecaca] hover:border-[#b91c1c] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Reintentar
-          </button>
-        </div>
+          <AlertTitle sx={{fontWeight: 700}}>
+            No se pudo cargar el inventario
+          </AlertTitle>
+          {errorCarga}
+          <Typography variant="caption" sx={{mt: 0.5, display: 'block'}}>
+            Verifica tu conexión a internet o la configuración de Supabase y pulsa «Reintentar».
+          </Typography>
+        </Alert>
       )}
 
-      {/* Resumen contable en tres bloques unidos */}
-      <div
-        aria-label="Resumen del inventario"
-        className="mb-6 bg-white border border-[#d8e0e8] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#d8e0e8]"
-      >
-        <div className="px-5 py-4">
-          <p className="text-sm text-[#52606d]">Total de productos</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-[#16202a]">
-            {cargando ? '—' : totalProductos}
-          </p>
-        </div>
+      {/* Tres tarjetas KPI con medallones de color y elevación interactiva */}
+      <Grid container spacing={2.5} aria-label="Resumen del inventario" sx={{mb: 3}}>
+        <Grid size={{xs: 12, sm: 4}}>
+          <Card
+            sx={{
+              height: '100%',
+              transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease',
+              '&:hover': {
+                transform: 'translateY(-2px)',
+                boxShadow: '0 10px 28px rgba(46, 64, 87, 0.1)',
+              },
+            }}
+          >
+            <CardContent sx={{p: 2.5, '&:last-child': {pb: 2.5}}}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1.5,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary" sx={{fontWeight: 600}}>
+                  Total de productos
+                </Typography>
+                <Box
+                  aria-hidden="true"
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 2.5,
+                    bgcolor: '#e3f5fa',
+                    color: PALETA.pacificCyan,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Inventory2OutlinedIcon sx={{fontSize: 20}} />
+                </Box>
+              </Box>
+              <Typography
+                variant="h4"
+                className="font-mono-num"
+                sx={{mt: 1, fontWeight: 700, color: PALETA.graphite}}
+              >
+                {cargando ? '—' : totalProductos}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{mt: 0.5, display: 'block'}}>
+                Artículos activos en tienda
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
 
-        <button
-          type="button"
-          onClick={() => setSoloStockBajo((prev) => !prev)}
-          aria-pressed={soloStockBajo}
-          className={`px-5 py-4 text-left transition-colors cursor-pointer focus-visible:relative focus-visible:z-10 ${
-            soloStockBajo ? 'bg-[#fef2f2]' : 'hover:bg-[#fafbfc]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-[#52606d]">Productos con stock bajo</span>
-            <span
-              className={`text-xs font-medium ${
-                soloStockBajo ? 'text-[#b91c1c]' : 'text-[#52606d]'
-              }`}
+        <Grid size={{xs: 12, sm: 4}}>
+          <Card
+            sx={{
+              height: '100%',
+              bgcolor: soloStockBajo ? '#fff7e8' : 'background.paper',
+              borderColor: soloStockBajo ? PALETA.carrotOrange : PALETA.border,
+              transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease',
+              '&:hover': {
+                transform: 'translateY(-2px)',
+                boxShadow: '0 10px 28px rgba(241, 143, 1, 0.14)',
+              },
+            }}
+          >
+            <CardActionArea
+              onClick={() => setSoloStockBajo((prev) => !prev)}
+              aria-pressed={soloStockBajo}
+              sx={{height: '100%', p: 2.5}}
             >
-              {soloStockBajo ? 'Filtro activo' : 'Filtrar'}
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2.5">
-            <p
-              className={`text-2xl sm:text-3xl font-semibold font-mono tabular-nums ${
-                !cargando && totalStockBajo > 0 ? 'text-[#b91c1c]' : 'text-[#16202a]'
-              }`}
-            >
-              {cargando ? '—' : totalStockBajo}
-            </p>
-            {!cargando && totalStockBajo > 0 && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#b91c1c]">
-                <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5" />
-                <span>Por reponer</span>
-              </span>
-            )}
-          </div>
-        </button>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1.5,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary" sx={{fontWeight: 600}}>
+                  Productos con stock bajo
+                </Typography>
+                <Box
+                  aria-hidden="true"
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 2.5,
+                    bgcolor: soloStockBajo ? PALETA.carrotOrange : '#fff0d6',
+                    color: soloStockBajo ? PALETA.graphite : '#c25e00',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <WarningAmberRoundedIcon sx={{fontSize: 20}} />
+                </Box>
+              </Box>
+              <Box sx={{mt: 1, display: 'flex', alignItems: 'baseline', gap: 1.25}}>
+                <Typography
+                  variant="h4"
+                  className="font-mono-num"
+                  sx={{
+                    fontWeight: 700,
+                    color:
+                      !cargando && totalStockBajo > 0 ? '#c25e00' : PALETA.graphite,
+                  }}
+                >
+                  {cargando ? '—' : totalStockBajo}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 700,
+                    color:
+                      !cargando && totalStockBajo > 0 ? '#b45309' : '#5a7d1e',
+                  }}
+                >
+                  {cargando
+                    ? ''
+                    : totalStockBajo > 0
+                      ? soloStockBajo
+                        ? 'Mostrando por reponer'
+                        : 'Clic para filtrar'
+                      : 'Todo al día'}
+                </Typography>
+              </Box>
+              <Typography variant="caption" color="text.secondary" sx={{mt: 0.5, display: 'block'}}>
+                {soloStockBajo ? 'Pulsa de nuevo para ver todos' : 'Prioridad de pedido'}
+              </Typography>
+            </CardActionArea>
+          </Card>
+        </Grid>
 
-        <div className="px-5 py-4">
-          <p className="text-sm text-[#52606d]">Movimientos registrados</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-[#16202a]">
-            {cargando ? '—' : totalMovimientos}
-          </p>
-        </div>
-      </div>
+        <Grid size={{xs: 12, sm: 4}}>
+          <Card
+            sx={{
+              height: '100%',
+              transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease',
+              '&:hover': {
+                transform: 'translateY(-2px)',
+                boxShadow: '0 10px 28px rgba(46, 64, 87, 0.1)',
+              },
+            }}
+          >
+            <CardContent sx={{p: 2.5, '&:last-child': {pb: 2.5}}}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1.5,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary" sx={{fontWeight: 600}}>
+                  Movimientos registrados
+                </Typography>
+                <Box
+                  aria-hidden="true"
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 2.5,
+                    bgcolor: '#eef7dc',
+                    color: '#5a7d1e',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <SwapHorizRoundedIcon sx={{fontSize: 20}} />
+                </Box>
+              </Box>
+              <Typography
+                variant="h4"
+                className="font-mono-num"
+                sx={{mt: 1, fontWeight: 700, color: PALETA.graphite}}
+              >
+                {cargando ? '—' : totalMovimientos}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{mt: 0.5, display: 'block'}}>
+                Entradas y salidas totales
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
 
       <ResumenVentas
         datos={topVendidosMes}
@@ -561,172 +984,212 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
         mesEtiqueta={mesEtiqueta}
       />
 
-      {avisoExito && (
-        <div
-          role="status"
-          className="mb-4 p-3.5 bg-[#f4f8f6] border border-[#cde0d5] text-[#146c43] text-sm font-medium flex flex-wrap items-center justify-between gap-3"
-        >
-          <span>{avisoExito}</span>
-          <button
-            type="button"
-            onClick={() => setAvisoExito(null)}
-            className="text-xs underline underline-offset-2 cursor-pointer"
-          >
-            Cerrar
-          </button>
-        </div>
-      )}
+      <Grid container spacing={2.5} sx={{alignItems: 'flex-start'}}>
+        <Grid size={{xs: 12, lg: 4}}>
+          <GraficoReposicion productos={productos} cargando={cargando} />
+        </Grid>
 
-      {/* Controles de búsqueda y filtro */}
-      <div className="bg-white border border-[#d8e0e8]">
-        <div className="p-4 border-b border-[#d8e0e8] bg-[#fafbfc] flex flex-col md:flex-row gap-3 md:items-end md:justify-between">
-          <div className="flex-1 max-w-md">
-            <label
-              htmlFor="buscar-producto"
-              className="block text-xs font-medium text-[#16202a] mb-1.5"
+        <Grid size={{xs: 12, lg: 8}}>
+          {/* Barra de filtros y tabla */}
+          <Card>
+            <Box
+              sx={{
+                p: {xs: 2, sm: 2.5},
+                bgcolor: '#f8fbfd',
+                borderBottom: `1px solid ${PALETA.border}`,
+                display: 'flex',
+                flexDirection: {xs: 'column', md: 'row'},
+                flexWrap: 'wrap',
+                alignItems: {md: 'flex-end'},
+                justifyContent: 'space-between',
+                gap: 2,
+              }}
             >
-              Buscar producto
-            </label>
-            <div className="relative">
-              <Search
-                aria-hidden="true"
-                className="w-4 h-4 text-[#52606d] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              />
-              <input
-                id="buscar-producto"
-                type="search"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Nombre del producto..."
-                className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border border-[#d8e0e8] focus:border-[#146c43]"
-              />
-            </div>
-          </div>
+              <Box sx={{flex: 1, minWidth: {md: 210}, maxWidth: {md: 360}}}>
+                <FormControl fullWidth>
+                  <FormLabel
+                    htmlFor="buscar-producto"
+                    sx={{
+                      mb: 0.75,
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      color: PALETA.charcoalBlue,
+                    }}
+                  >
+                    Buscar producto
+                  </FormLabel>
+                  <TextField
+                    id="buscar-producto"
+                    type="search"
+                    size="small"
+                    fullWidth
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                    placeholder="Nombre del producto..."
+                    slotProps={{
+                      input: {
+                        sx: {minHeight: 44},
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <SearchRoundedIcon
+                              aria-hidden="true"
+                              sx={{color: PALETA.pacificCyan, fontSize: 20}}
+                            />
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                  />
+                </FormControl>
+              </Box>
 
-          <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-            <div>
-              <label
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexDirection: {xs: 'column', sm: 'row'},
+                  flexWrap: 'wrap',
+                  alignItems: {sm: 'flex-end'},
+                  gap: 1.5,
+                }}
+              >
+                <FormControl sx={{minWidth: {sm: 185}}}>
+              <FormLabel
                 htmlFor="filtro-categoria"
-                className="block text-xs font-medium text-[#16202a] mb-1.5"
+                sx={{
+                  mb: 0.75,
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: PALETA.charcoalBlue,
+                }}
               >
                 Categoría
-              </label>
-              <select
+              </FormLabel>
+              <Select
                 id="filtro-categoria"
+                size="small"
+                displayEmpty
                 value={categoriaSeleccionada}
-                onChange={(e) => setCategoriaSeleccionada(e.target.value)}
-                className="w-full sm:w-52 min-h-[44px] px-3 py-2 text-sm text-[#16202a] bg-white border border-[#d8e0e8] focus:border-[#146c43] cursor-pointer"
+                onChange={(e) => setCategoriaSeleccionada(String(e.target.value))}
+                sx={{minHeight: 44}}
+                renderValue={(valor) => {
+                  if (!valor) {
+                    return 'Todas las categorías';
+                  }
+                  const cat = categorias.find((c) => String(c.id) === String(valor));
+                  return cat ? cat.nombre : 'Todas las categorías';
+                }}
               >
-                <option value="">Todas las categorías</option>
+                <MenuItem value="">Todas las categorías</MenuItem>
                 {categorias.map((categoria) => (
-                  <option key={categoria.id} value={String(categoria.id)}>
+                  <MenuItem key={categoria.id} value={String(categoria.id)}>
                     {categoria.nombre}
-                  </option>
+                  </MenuItem>
                 ))}
-              </select>
-            </div>
+              </Select>
+            </FormControl>
 
-            <button
+            <Button
               type="button"
+              variant={soloStockBajo ? 'contained' : 'outlined'}
+              color={soloStockBajo ? 'secondary' : 'info'}
+              startIcon={<WarningAmberRoundedIcon />}
               onClick={() => setSoloStockBajo((prev) => !prev)}
               aria-pressed={soloStockBajo}
-              className={`min-h-[44px] px-3.5 py-2 text-sm font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                soloStockBajo
-                  ? 'bg-[#fef2f2] border-[#b91c1c] text-[#b91c1c]'
-                  : 'bg-white border-[#d8e0e8] text-[#16202a] hover:border-[#52606d]'
-              }`}
+              sx={{
+                minHeight: 44,
+                px: 2,
+                color: soloStockBajo ? PALETA.graphite : PALETA.charcoalBlue,
+                bgcolor: soloStockBajo ? PALETA.carrotOrange : '#ffffff',
+              }}
             >
-              <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0" />
-              <span>Solo stock bajo</span>
-            </button>
+              Solo stock bajo
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outlined"
+              color="primary"
+              startIcon={<DownloadRoundedIcon />}
               onClick={descargarCsv}
               disabled={cargando || productosFiltrados.length === 0}
-              className="min-h-[44px] px-3.5 py-2 text-sm font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center justify-center gap-1.5"
+              sx={{minHeight: 44, px: 2, bgcolor: '#ffffff'}}
             >
-              <Download aria-hidden="true" className="w-4 h-4 shrink-0" />
-              <span>Descargar CSV</span>
-            </button>
-          </div>
-        </div>
+              Descargar CSV
+            </Button>
+          </Box>
+        </Box>
 
-        {/* Estado de carga / vacío / tabla */}
         {cargando ? (
-          <div className="divide-y divide-[#d8e0e8]" aria-busy="true">
+          <Stack divider={<Divider />} sx={{p: 2}} aria-busy="true">
             {[0, 1, 2, 3, 4].map((fila) => (
-              <div key={fila} className="px-4 py-3.5 flex items-center justify-between gap-4">
-                <div className="h-4 w-44 bg-[#e9eef3] animate-pulse" />
-                <div className="h-4 w-24 bg-[#e9eef3] animate-pulse hidden sm:block" />
-                <div className="h-4 w-20 bg-[#e9eef3] animate-pulse" />
-              </div>
+              <Box
+                key={fila}
+                sx={{py: 1.5, display: 'flex', justifyContent: 'space-between', gap: 2}}
+              >
+                <Skeleton variant="rounded" width={180} height={22} />
+                <Skeleton variant="rounded" width={110} height={22} />
+                <Skeleton variant="rounded" width={90} height={22} />
+              </Box>
             ))}
-          </div>
+          </Stack>
         ) : productos.length === 0 && !errorCarga ? (
-          <div className="px-5 py-10 text-center">
-            <p className="text-sm font-medium text-[#16202a]">
+          <Box sx={{px: 3, py: 6, textAlign: 'center'}}>
+            <Typography variant="body2" color="text.primary" sx={{fontWeight: 600}}>
               Aún no hay productos en el inventario.
-            </p>
-            <p className="mt-1 text-sm text-[#52606d]">
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{mt: 0.5}}>
               Usa el botón «Nuevo producto» para registrar el primer artículo de la tienda.
-            </p>
-          </div>
+            </Typography>
+          </Box>
         ) : productosFiltrados.length === 0 ? (
-          <div className="px-5 py-10 text-center">
-            <p className="text-sm font-medium text-[#16202a]">
+          <Box sx={{px: 3, py: 6, textAlign: 'center'}}>
+            <Typography variant="body2" color="text.primary" sx={{fontWeight: 600}}>
               Ningún producto coincide con los filtros activos.
-            </p>
-            <p className="mt-1 text-sm text-[#52606d]">
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{mt: 0.5}}>
               {soloStockBajo && totalStockBajo === 0
                 ? 'En este momento ningún producto tiene stock bajo.'
                 : 'Prueba con otro nombre o cambia los filtros seleccionados.'}
-            </p>
+            </Typography>
             {hayFiltrosActivos && (
-              <button
+              <Button
                 type="button"
+                variant="outlined"
+                color="primary"
                 onClick={limpiarFiltros}
-                className="mt-4 min-h-[44px] px-4 py-2 text-sm font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] transition-colors cursor-pointer"
+                sx={{mt: 2, minHeight: 44}}
               >
                 Limpiar filtros
-              </button>
+              </Button>
             )}
-          </div>
+          </Box>
         ) : (
           <>
-            {/* Vista de tabla para pantallas medianas y grandes */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[#d8e0e8] text-xs font-semibold text-[#52606d] bg-[#fafbfc]">
-                    <th scope="col" className="py-3 pl-5 pr-3">
-                      Producto
-                    </th>
-                    <th scope="col" className="py-3 px-3">
-                      Categoría
-                    </th>
-                    <th scope="col" className="py-3 px-3 text-right">
-                      Precio
-                    </th>
-                    <th scope="col" className="py-3 px-3 text-right">
-                      Stock
-                    </th>
-                    <th scope="col" className="py-3 px-3 text-right">
-                      Mínimo
-                    </th>
-                    <th scope="col" className="py-3 px-3 text-right">
-                      Estado
-                    </th>
-                    <th scope="col" className="py-3 pl-3 pr-5 text-right">
+            {/* Tabla para escritorio */}
+            <TableContainer sx={{display: {xs: 'none', md: 'block'}}}>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{pl: 3}}>Producto</TableCell>
+                    <TableCell>Categoría</TableCell>
+                    <TableCell align="right">Precio</TableCell>
+                    <TableCell align="right">Stock</TableCell>
+                    <TableCell align="right">Mínimo</TableCell>
+                    <TableCell align="right">Estado</TableCell>
+                    <TableCell align="right" sx={{pr: 3}}>
                       Movimientos
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#d8e0e8] text-sm">
+                    </TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
                   {productosFiltrados.map((producto) => {
                     const esStockCritico =
                       producto.stock_bajo ||
                       producto.stock_actual <= producto.stock_minimo;
+                    const salud = calcularSaludStock(
+                      producto.stock_actual,
+                      producto.stock_minimo,
+                    );
                     const estaAbierto =
                       movimientoRapido &&
                       String(movimientoRapido.producto.id) === String(producto.id);
@@ -737,102 +1200,175 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
 
                     return (
                       <Fragment key={producto.id}>
-                        <tr
-                          className={`transition-colors ${
-                            esStockCritico
-                              ? 'bg-[#fffbeb]/75 hover:bg-[#fef3c7]/60'
-                              : 'hover:bg-[#f9fafb]'
-                          }`}
+                        <TableRow
+                          hover
+                          sx={{
+                            bgcolor: esStockCritico ? '#fff8eb' : 'transparent',
+                            '&:hover': {
+                              bgcolor: esStockCritico ? '#ffefcf' : '#f7fafc',
+                            },
+                          }}
                         >
-                          <td
-                            className={`py-3 pl-5 pr-3 font-medium text-[#16202a] ${
-                              esStockCritico ? 'shadow-[inset_4px_0_0_#d97706]' : ''
-                            }`}
+                          <TableCell
+                            sx={{
+                              pl: 3,
+                              fontWeight: 600,
+                              color: PALETA.graphite,
+                              boxShadow: esStockCritico
+                                ? `inset 4px 0 0 ${PALETA.carrotOrange}`
+                                : 'none',
+                            }}
                           >
                             {producto.nombre}
-                          </td>
-                          <td className="py-3 px-3 text-[#52606d]">
+                          </TableCell>
+                          <TableCell sx={{color: PALETA.charcoalBlue}}>
                             {producto.categoria}
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums text-[#16202a]">
+                          </TableCell>
+                          <TableCell align="right" className="font-mono-num">
                             {formatearPrecio(producto.precio)}
-                          </td>
-                          <td
-                            className={`py-3 px-3 text-right font-mono tabular-nums font-medium ${
-                              producto.stock_bajo ? 'text-[#b91c1c]' : 'text-[#16202a]'
-                            }`}
+                          </TableCell>
+                          <TableCell align="right">
+                            <Box
+                              sx={{
+                                display: 'inline-flex',
+                                flexDirection: 'column',
+                                alignItems: 'flex-end',
+                                minWidth: 62,
+                              }}
+                            >
+                              <Typography
+                                variant="body2"
+                                className="font-mono-num"
+                                sx={{
+                                  fontWeight: 700,
+                                  color: producto.stock_bajo
+                                    ? '#b45309'
+                                    : PALETA.graphite,
+                                }}
+                              >
+                                {producto.stock_actual}
+                              </Typography>
+                              <LinearProgress
+                                variant="determinate"
+                                value={salud.porcentaje}
+                                aria-hidden="true"
+                                sx={{
+                                  mt: 0.5,
+                                  width: 56,
+                                  height: 5,
+                                  '& .MuiLinearProgress-bar': {
+                                    bgcolor: salud.color,
+                                  },
+                                }}
+                              />
+                            </Box>
+                          </TableCell>
+                          <TableCell
+                            align="right"
+                            className="font-mono-num"
+                            sx={{color: PALETA.charcoalBlue}}
                           >
-                            {producto.stock_actual}
-                          </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums text-[#52606d]">
                             {producto.stock_minimo}
-                          </td>
-                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                          </TableCell>
+                          <TableCell align="right" sx={{whiteSpace: 'nowrap'}}>
                             {producto.stock_bajo ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c]">
-                                <AlertTriangle
-                                  aria-hidden="true"
-                                  className="w-3.5 h-3.5 shrink-0"
-                                />
-                                <span>Stock bajo</span>
-                              </span>
+                              <Chip
+                                size="small"
+                                icon={<WarningAmberRoundedIcon sx={{fontSize: 15}} />}
+                                label="Stock bajo"
+                                sx={{
+                                  bgcolor: '#fff0d6',
+                                  color: '#9a4f00',
+                                  border: `1px solid ${PALETA.carrotOrange}`,
+                                  '& .MuiChip-icon': {color: '#c25e00'},
+                                }}
+                              />
                             ) : (
-                              <span className="text-xs font-medium text-[#52606d]">
+                              <Typography
+                                variant="caption"
+                                sx={{color: '#5a7d1e', fontWeight: 600}}
+                              >
                                 Normal
-                              </span>
+                              </Typography>
                             )}
-                          </td>
-                          <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-2">
-                              <button
+                          </TableCell>
+                          <TableCell align="right" sx={{pr: 3, whiteSpace: 'nowrap'}}>
+                            <Box sx={{display: 'inline-flex', gap: 1}}>
+                              <Button
                                 type="button"
-                                onClick={() =>
-                                  abrirMovimientoRapido(producto, 'entrada')
-                                }
+                                size="small"
+                                variant={entradaActiva ? 'contained' : 'outlined'}
+                                onClick={() => abrirMovimientoRapido(producto, 'entrada')}
                                 aria-expanded={Boolean(entradaActiva)}
-                                className={`min-h-[34px] min-w-[44px] px-2.5 py-1 text-xs font-medium border transition-colors cursor-pointer ${
-                                  entradaActiva
-                                    ? 'bg-[#146c43] border-[#146c43] text-white'
-                                    : 'bg-white border-[#d8e0e8] text-[#146c43] hover:border-[#146c43]'
-                                }`}
+                                sx={{
+                                  minHeight: 36,
+                                  minWidth: 44,
+                                  px: 1.5,
+                                  fontSize: '0.78rem',
+                                  borderColor: PALETA.pacificCyan,
+                                  bgcolor: entradaActiva ? PALETA.yellowGreen : '#ffffff',
+                                  color: entradaActiva
+                                    ? PALETA.graphite
+                                    : PALETA.pacificCyan,
+                                  '&:hover': {
+                                    bgcolor: entradaActiva ? '#88b13d' : '#eef8fa',
+                                    borderColor: PALETA.pacificCyan,
+                                  },
+                                }}
                               >
                                 + Entrada
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
+                                size="small"
+                                variant={salidaActiva ? 'contained' : 'outlined'}
                                 onClick={() => abrirMovimientoRapido(producto, 'salida')}
                                 aria-expanded={Boolean(salidaActiva)}
-                                className={`min-h-[34px] min-w-[44px] px-2.5 py-1 text-xs font-medium border transition-colors cursor-pointer ${
-                                  salidaActiva
-                                    ? 'bg-[#16202a] border-[#16202a] text-white'
-                                    : 'bg-white border-[#d8e0e8] text-[#16202a] hover:border-[#16202a]'
-                                }`}
+                                sx={{
+                                  minHeight: 36,
+                                  minWidth: 44,
+                                  px: 1.5,
+                                  fontSize: '0.78rem',
+                                  borderColor: PALETA.charcoalBlue,
+                                  bgcolor: salidaActiva
+                                    ? PALETA.charcoalBlue
+                                    : '#ffffff',
+                                  color: salidaActiva ? '#ffffff' : PALETA.charcoalBlue,
+                                  '&:hover': {
+                                    bgcolor: salidaActiva ? '#223143' : '#f0f4f8',
+                                    borderColor: PALETA.charcoalBlue,
+                                  },
+                                }}
                               >
                                 - Salida
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
+                              </Button>
+                            </Box>
+                          </TableCell>
+                        </TableRow>
                         {estaAbierto && (
-                          <tr>
-                            <td colSpan={7} className="p-0">
+                          <TableRow>
+                            <TableCell colSpan={7} sx={{p: 0}}>
                               {renderPanelRapido(producto)}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         )}
                       </Fragment>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+            </TableContainer>
 
-            {/* Vista de renglones adaptada para celular */}
-            <ul className="md:hidden divide-y divide-[#d8e0e8]">
+            {/* Lista para celular */}
+            <Stack divider={<Divider />} sx={{display: {xs: 'flex', md: 'none'}}}>
               {productosFiltrados.map((producto) => {
                 const esStockCritico =
                   producto.stock_bajo ||
                   producto.stock_actual <= producto.stock_minimo;
+                const salud = calcularSaludStock(
+                  producto.stock_actual,
+                  producto.stock_minimo,
+                );
                 const estaAbierto =
                   movimientoRapido &&
                   String(movimientoRapido.producto.id) === String(producto.id);
@@ -841,100 +1377,203 @@ export function VistaInventario({onNuevoProducto}: VistaInventarioProps) {
                 const salidaActiva = estaAbierto && movimientoRapido.tipo === 'salida';
 
                 return (
-                  <li
+                  <Box
                     key={producto.id}
-                    className={
-                      esStockCritico
-                        ? 'shadow-[inset_4px_0_0_#d97706] bg-[#fffbeb]/75'
-                        : ''
-                    }
+                    sx={{
+                      bgcolor: esStockCritico ? '#fff8eb' : 'transparent',
+                      boxShadow: esStockCritico
+                        ? `inset 4px 0 0 ${PALETA.carrotOrange}`
+                        : 'none',
+                    }}
                   >
-                    <div className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-[15px] font-medium text-[#16202a]">
+                    <Box sx={{p: 2}}>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                          gap: 1.5,
+                        }}
+                      >
+                        <Box>
+                          <Typography variant="subtitle2" sx={{fontWeight: 700}}>
                             {producto.nombre}
-                          </p>
-                          <p className="mt-0.5 text-xs text-[#52606d]">
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
                             {producto.categoria}
-                          </p>
-                        </div>
-                        {producto.stock_bajo ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] shrink-0">
-                            <AlertTriangle
-                              aria-hidden="true"
-                              className="w-3.5 h-3.5 shrink-0"
-                            />
-                            <span>Stock bajo</span>
-                          </span>
-                        ) : (
-                          <span className="text-xs font-medium text-[#52606d] shrink-0">
-                            Normal
-                          </span>
-                        )}
-                      </div>
+                          </Typography>
+                        </Box>
 
-                      <div className="mt-3 pt-2.5 border-t border-[#eef2f6] grid grid-cols-3 gap-2 text-xs">
-                        <div>
-                          <span className="text-[#52606d] block">Precio</span>
-                          <span className="font-mono tabular-nums font-medium text-[#16202a]">
+                        {producto.stock_bajo ? (
+                          <Chip
+                            size="small"
+                            icon={<WarningAmberRoundedIcon sx={{fontSize: 15}} />}
+                            label="Stock bajo"
+                            sx={{
+                              bgcolor: '#fff0d6',
+                              color: '#9a4f00',
+                              border: `1px solid ${PALETA.carrotOrange}`,
+                              '& .MuiChip-icon': {color: '#c25e00'},
+                            }}
+                          />
+                        ) : (
+                          <Typography
+                            variant="caption"
+                            sx={{color: '#5a7d1e', fontWeight: 600}}
+                          >
+                            Normal
+                          </Typography>
+                        )}
+                      </Box>
+
+                      <Grid
+                        container
+                        spacing={1}
+                        sx={{
+                          mt: 1.5,
+                          pt: 1.25,
+                          borderTop: '1px solid #e7edf2',
+                        }}
+                      >
+                        <Grid size={{xs: 4}}>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{display: 'block'}}
+                          >
+                            Precio
+                          </Typography>
+                          <Typography
+                            variant="body2"
+                            className="font-mono-num"
+                            sx={{fontWeight: 600}}
+                          >
                             {formatearPrecio(producto.precio)}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[#52606d] block">Stock</span>
-                          <span
-                            className={`font-mono tabular-nums font-medium ${
-                              producto.stock_bajo ? 'text-[#b91c1c]' : 'text-[#16202a]'
-                            }`}
+                          </Typography>
+                        </Grid>
+                        <Grid size={{xs: 4}}>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{display: 'block'}}
+                          >
+                            Stock
+                          </Typography>
+                          <Typography
+                            variant="body2"
+                            className="font-mono-num"
+                            sx={{
+                              fontWeight: 700,
+                              color: producto.stock_bajo ? '#b45309' : PALETA.graphite,
+                            }}
                           >
                             {producto.stock_actual}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[#52606d] block">Mínimo</span>
-                          <span className="font-mono tabular-nums text-[#52606d]">
+                          </Typography>
+                        </Grid>
+                        <Grid size={{xs: 4}}>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{display: 'block'}}
+                          >
+                            Mínimo
+                          </Typography>
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            className="font-mono-num"
+                          >
                             {producto.stock_minimo}
-                          </span>
-                        </div>
-                      </div>
+                          </Typography>
+                        </Grid>
+                      </Grid>
 
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => abrirMovimientoRapido(producto, 'entrada')}
-                          aria-expanded={Boolean(entradaActiva)}
-                          className={`min-h-[44px] px-3 py-2 text-xs font-medium border transition-colors cursor-pointer ${
-                            entradaActiva
-                              ? 'bg-[#146c43] border-[#146c43] text-white'
-                              : 'bg-white border-[#d8e0e8] text-[#146c43] hover:border-[#146c43]'
-                          }`}
-                        >
-                          + Entrada
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => abrirMovimientoRapido(producto, 'salida')}
-                          aria-expanded={Boolean(salidaActiva)}
-                          className={`min-h-[44px] px-3 py-2 text-xs font-medium border transition-colors cursor-pointer ${
-                            salidaActiva
-                              ? 'bg-[#16202a] border-[#16202a] text-white'
-                              : 'bg-white border-[#d8e0e8] text-[#16202a] hover:border-[#16202a]'
-                          }`}
-                        >
-                          - Salida
-                        </button>
-                      </div>
-                    </div>
+                      <LinearProgress
+                        variant="determinate"
+                        value={salud.porcentaje}
+                        aria-hidden="true"
+                        sx={{
+                          mt: 1.25,
+                          height: 5,
+                          '& .MuiLinearProgress-bar': {
+                            bgcolor: salud.color,
+                          },
+                        }}
+                      />
+
+                      <Grid container spacing={1.25} sx={{mt: 1.5}}>
+                        <Grid size={{xs: 6}}>
+                          <Button
+                            fullWidth
+                            type="button"
+                            variant={entradaActiva ? 'contained' : 'outlined'}
+                            onClick={() => abrirMovimientoRapido(producto, 'entrada')}
+                            aria-expanded={Boolean(entradaActiva)}
+                            sx={{
+                              minHeight: 44,
+                              borderColor: PALETA.pacificCyan,
+                              bgcolor: entradaActiva ? PALETA.yellowGreen : '#ffffff',
+                              color: entradaActiva
+                                ? PALETA.graphite
+                                : PALETA.pacificCyan,
+                            }}
+                          >
+                            + Entrada
+                          </Button>
+                        </Grid>
+                        <Grid size={{xs: 6}}>
+                          <Button
+                            fullWidth
+                            type="button"
+                            variant={salidaActiva ? 'contained' : 'outlined'}
+                            onClick={() => abrirMovimientoRapido(producto, 'salida')}
+                            aria-expanded={Boolean(salidaActiva)}
+                            sx={{
+                              minHeight: 44,
+                              borderColor: PALETA.charcoalBlue,
+                              bgcolor: salidaActiva ? PALETA.charcoalBlue : '#ffffff',
+                              color: salidaActiva ? '#ffffff' : PALETA.charcoalBlue,
+                            }}
+                          >
+                            - Salida
+                          </Button>
+                        </Grid>
+                      </Grid>
+                    </Box>
 
                     {renderPanelRapido(producto)}
-                  </li>
+                  </Box>
                 );
               })}
-            </ul>
+            </Stack>
           </>
         )}
-      </div>
-    </section>
+          </Card>
+        </Grid>
+      </Grid>
+
+      <Snackbar
+        open={Boolean(avisoExito)}
+        autoHideDuration={4500}
+        onClose={() => setAvisoExito(null)}
+        anchorOrigin={{vertical: 'bottom', horizontal: 'right'}}
+      >
+        <Alert
+          onClose={() => setAvisoExito(null)}
+          severity="success"
+          icon={<CheckCircleRoundedIcon />}
+          sx={{
+            bgcolor: PALETA.charcoalBlue,
+            color: '#ffffff',
+            border: `2px solid ${PALETA.yellowGreen}`,
+            boxShadow: '0 10px 28px rgba(46, 64, 87, 0.25)',
+            '& .MuiAlert-icon': {color: PALETA.yellowGreen},
+            '& .MuiAlert-action': {color: '#ffffff'},
+          }}
+        >
+          {avisoExito}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }

@@ -1,6 +1,28 @@
-import {Info} from 'lucide-react';
+import AddBoxRoundedIcon from '@mui/icons-material/AddBoxRounded';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import {
+  Alert,
+  AlertTitle,
+  Box,
+  Breadcrumbs,
+  Button,
+  Card,
+  CardContent,
+  FormControl,
+  FormHelperText,
+  FormLabel,
+  Grid,
+  InputAdornment,
+  Link,
+  MenuItem,
+  Select,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import {type FormEvent, type KeyboardEvent, useCallback, useEffect, useState} from 'react';
 import {supabase} from '../supabase';
+import {PALETA} from '../theme';
 import type {Categoria} from '../types';
 
 interface VistaNuevoProductoProps {
@@ -108,7 +130,6 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
     const inicio = input.selectionStart ?? 0;
     const fin = input.selectionEnd ?? 0;
 
-    // Si el cursor está justo después de un punto de miles, borra también el dígito previo
     if (inicio === fin && inicio > 1 && precio[inicio - 1] === '.') {
       evento.preventDefault();
       const nuevoCrudo = precio.slice(0, inicio - 2) + precio.slice(inicio);
@@ -195,270 +216,342 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
   }
 
   return (
-    <section aria-labelledby="titulo-nuevo-producto">
-      <nav
-        aria-label="Ruta de navegación"
-        className="mb-2 flex items-center gap-2 text-xs text-[#52606d]"
-      >
-        <button
+    <Box component="section" aria-labelledby="titulo-nuevo-producto">
+      <Breadcrumbs aria-label="Ruta de navegación" sx={{mb: 1, fontSize: '0.8125rem'}}>
+        <Link
+          component="button"
           type="button"
+          underline="hover"
+          color="text.secondary"
           onClick={onCancelar}
-          className="hover:text-[#16202a] hover:underline underline-offset-2 cursor-pointer"
+          sx={{fontWeight: 500, cursor: 'pointer'}}
         >
           Inventario
-        </button>
-        <span aria-hidden="true">/</span>
-        <span className="text-[#16202a] font-medium">Nuevo producto</span>
-      </nav>
+        </Link>
+        <Typography color="text.primary" sx={{fontSize: '0.8125rem', fontWeight: 600}}>
+          Nuevo producto
+        </Typography>
+      </Breadcrumbs>
 
-      <h2
-        id="titulo-nuevo-producto"
-        className="text-2xl font-semibold tracking-tight text-[#16202a]"
-      >
-        Nuevo producto
-      </h2>
+      <Box sx={{display: 'flex', alignItems: 'center', gap: 1.5}}>
+        <Box
+          aria-hidden="true"
+          sx={{
+            width: 44,
+            height: 44,
+            borderRadius: 3,
+            bgcolor: '#fff0d6',
+            color: '#c25e00',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <AddBoxRoundedIcon sx={{fontSize: 24}} />
+        </Box>
+        <Typography
+          id="titulo-nuevo-producto"
+          variant="h4"
+          component="h2"
+          sx={{color: PALETA.charcoalBlue, fontSize: {xs: '1.5rem', sm: '1.75rem'}}}
+        >
+          Nuevo producto
+        </Typography>
+      </Box>
 
       {errorCategorias && (
-        <div
-          role="alert"
-          className="mt-5 max-w-[640px] p-4 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] flex flex-wrap items-center justify-between gap-3"
+        <Alert
+          severity="error"
+          sx={{mt: 2.5, maxWidth: 640}}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              variant="outlined"
+              onClick={() => void cargarCategorias()}
+              sx={{minHeight: 38}}
+            >
+              Reintentar
+            </Button>
+          }
         >
-          <div>
-            <p className="text-sm font-semibold">No se pudieron cargar las categorías</p>
-            <p className="mt-1 text-sm">{errorCategorias}</p>
-            <p className="mt-1 text-xs text-[#7f1d1d]">
-              Verifica tu conexión a internet o Supabase y pulsa «Reintentar».
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void cargarCategorias()}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#b91c1c] bg-white border border-[#fecaca] hover:border-[#b91c1c] transition-colors cursor-pointer"
-          >
-            Reintentar
-          </button>
-        </div>
+          <AlertTitle sx={{fontWeight: 700}}>
+            No se pudieron cargar las categorías
+          </AlertTitle>
+          {errorCategorias}
+          <Typography variant="caption" sx={{mt: 0.5, display: 'block'}}>
+            Verifica tu conexión a internet o Supabase y pulsa «Reintentar».
+          </Typography>
+        </Alert>
       )}
 
-      <form
-        noValidate
-        onSubmit={manejarEnvio}
-        className="mt-5 max-w-[640px] bg-white border border-[#d8e0e8] p-5 sm:p-6 space-y-5"
+      <Card
+        sx={{
+          mt: 2.5,
+          maxWidth: 640,
+          borderTop: `4px solid ${PALETA.pacificCyan}`,
+        }}
       >
-        <div>
-          <label
-            htmlFor="producto-nombre"
-            className="block text-sm font-medium text-[#16202a]"
-          >
-            Nombre{' '}
-            <span className="text-[#b91c1c]" aria-hidden="true">
-              *
-            </span>
-          </label>
-          <input
-            id="producto-nombre"
-            type="text"
-            value={nombre}
-            onChange={(e) => {
-              setNombre(e.target.value);
-              if (errores.nombre) {
-                setErrores((prev) => ({...prev, nombre: undefined}));
-              }
-            }}
-            placeholder="Ej. Aceite 1 L"
-            aria-required="true"
-            aria-invalid={Boolean(errores.nombre)}
-            aria-describedby={errores.nombre ? 'error-nombre' : undefined}
-            className={`mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm text-[#16202a] placeholder:text-[#52606d] bg-white border ${
-              errores.nombre
-                ? 'border-[#b91c1c] focus:border-[#b91c1c]'
-                : 'border-[#d8e0e8] focus:border-[#146c43]'
-            }`}
-          />
-          {errores.nombre && (
-            <p id="error-nombre" className="mt-1.5 text-xs font-medium text-[#b91c1c]">
-              {errores.nombre}
-            </p>
-          )}
-        </div>
+        <CardContent sx={{p: {xs: 2.5, sm: 3.5}}}>
+          <Box component="form" noValidate onSubmit={manejarEnvio}>
+            <Stack spacing={2.75}>
+              <FormControl fullWidth error={Boolean(errores.nombre)}>
+                <FormLabel
+                  htmlFor="producto-nombre"
+                  sx={{
+                    mb: 0.75,
+                    fontSize: '0.875rem',
+                    fontWeight: 600,
+                    color: PALETA.charcoalBlue,
+                  }}
+                >
+                  Nombre{' '}
+                  <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                    *
+                  </Box>
+                </FormLabel>
+                <TextField
+                  id="producto-nombre"
+                  fullWidth
+                  value={nombre}
+                  onChange={(e) => {
+                    setNombre(e.target.value);
+                    if (errores.nombre) {
+                      setErrores((prev) => ({...prev, nombre: undefined}));
+                    }
+                  }}
+                  placeholder="Ej. Aceite 1 L"
+                  error={Boolean(errores.nombre)}
+                  helperText={errores.nombre}
+                  slotProps={{
+                    htmlInput: {
+                      'aria-required': 'true',
+                    },
+                    input: {
+                      sx: {minHeight: 44},
+                    },
+                  }}
+                />
+              </FormControl>
 
-        <div>
-          <label
-            htmlFor="producto-categoria"
-            className="block text-sm font-medium text-[#16202a]"
-          >
-            Categoría{' '}
-            <span className="text-[#b91c1c]" aria-hidden="true">
-              *
-            </span>
-          </label>
-          <select
-            id="producto-categoria"
-            value={categoriaId}
-            disabled={cargandoCategorias}
-            onChange={(e) => {
-              setCategoriaId(e.target.value);
-              if (errores.categoriaId) {
-                setErrores((prev) => ({...prev, categoriaId: undefined}));
-              }
-            }}
-            aria-required="true"
-            aria-invalid={Boolean(errores.categoriaId)}
-            aria-describedby={errores.categoriaId ? 'error-categoria' : undefined}
-            className={`mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm text-[#16202a] bg-white border cursor-pointer disabled:bg-[#f4f6f8] ${
-              errores.categoriaId
-                ? 'border-[#b91c1c] focus:border-[#b91c1c]'
-                : 'border-[#d8e0e8] focus:border-[#146c43]'
-            }`}
-          >
-            <option value="">
-              {cargandoCategorias ? 'Cargando categorías...' : 'Selecciona una categoría'}
-            </option>
-            {categorias.map((categoria) => (
-              <option key={categoria.id} value={String(categoria.id)}>
-                {categoria.nombre}
-              </option>
-            ))}
-          </select>
-          {errores.categoriaId && (
-            <p id="error-categoria" className="mt-1.5 text-xs font-medium text-[#b91c1c]">
-              {errores.categoriaId}
-            </p>
-          )}
-        </div>
+              <FormControl fullWidth error={Boolean(errores.categoriaId)}>
+                <FormLabel
+                  htmlFor="producto-categoria"
+                  sx={{
+                    mb: 0.75,
+                    fontSize: '0.875rem',
+                    fontWeight: 600,
+                    color: PALETA.charcoalBlue,
+                  }}
+                >
+                  Categoría{' '}
+                  <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                    *
+                  </Box>
+                </FormLabel>
+                <Select
+                  id="producto-categoria"
+                  displayEmpty
+                  value={categoriaId}
+                  disabled={cargandoCategorias}
+                  onChange={(e) => {
+                    setCategoriaId(String(e.target.value));
+                    if (errores.categoriaId) {
+                      setErrores((prev) => ({...prev, categoriaId: undefined}));
+                    }
+                  }}
+                  inputProps={{
+                    'aria-required': 'true',
+                  }}
+                  sx={{minHeight: 44}}
+                  renderValue={(valor) => {
+                    if (!valor) {
+                      return (
+                        <Box component="span" sx={{color: 'text.secondary'}}>
+                          {cargandoCategorias
+                            ? 'Cargando categorías...'
+                            : 'Selecciona una categoría'}
+                        </Box>
+                      );
+                    }
+                    const encontrada = categorias.find(
+                      (c) => String(c.id) === String(valor),
+                    );
+                    return encontrada ? encontrada.nombre : 'Selecciona una categoría';
+                  }}
+                >
+                  {categorias.map((categoria) => (
+                    <MenuItem key={categoria.id} value={String(categoria.id)}>
+                      {categoria.nombre}
+                    </MenuItem>
+                  ))}
+                </Select>
+                {errores.categoriaId && (
+                  <FormHelperText>{errores.categoriaId}</FormHelperText>
+                )}
+              </FormControl>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label
-              htmlFor="producto-precio"
-              className="block text-sm font-medium text-[#16202a]"
-            >
-              Precio de venta{' '}
-              <span className="text-[#b91c1c]" aria-hidden="true">
-                *
-              </span>
-            </label>
-            <div
-              className={`mt-1.5 flex items-stretch bg-white border focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#146c43] ${
-                errores.precio
-                  ? 'border-[#b91c1c] focus-within:border-[#b91c1c]'
-                  : 'border-[#d8e0e8] focus-within:border-[#146c43]'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className="px-3 flex items-center text-sm font-mono text-[#52606d] bg-[#fafbfc] border-r border-[#d8e0e8] select-none"
+              <Grid container spacing={2}>
+                <Grid size={{xs: 12, sm: 6}}>
+                  <FormControl fullWidth error={Boolean(errores.precio)}>
+                    <FormLabel
+                      htmlFor="producto-precio"
+                      sx={{
+                        mb: 0.75,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: PALETA.charcoalBlue,
+                      }}
+                    >
+                      Precio de venta{' '}
+                      <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                        *
+                      </Box>
+                    </FormLabel>
+                    <TextField
+                      id="producto-precio"
+                      fullWidth
+                      value={precio}
+                      onChange={(e) => manejarCambioPrecio(e.target.value)}
+                      onKeyDown={manejarTeclaPrecio}
+                      placeholder="12.500"
+                      error={Boolean(errores.precio)}
+                      helperText={errores.precio}
+                      slotProps={{
+                        htmlInput: {
+                          inputMode: 'numeric',
+                          'aria-required': 'true',
+                          className: 'font-mono-num',
+                        },
+                        input: {
+                          sx: {minHeight: 44},
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <Typography
+                                sx={{
+                                  fontFamily: '"IBM Plex Mono", monospace',
+                                  fontWeight: 600,
+                                  color: PALETA.charcoalBlue,
+                                }}
+                              >
+                                $
+                              </Typography>
+                            </InputAdornment>
+                          ),
+                        },
+                      }}
+                    />
+                  </FormControl>
+                </Grid>
+
+                <Grid size={{xs: 12, sm: 6}}>
+                  <FormControl fullWidth error={Boolean(errores.stockMinimo)}>
+                    <FormLabel
+                      htmlFor="producto-stock-minimo"
+                      sx={{
+                        mb: 0.75,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: PALETA.charcoalBlue,
+                      }}
+                    >
+                      Stock mínimo{' '}
+                      <Box component="span" sx={{color: 'error.main'}} aria-hidden="true">
+                        *
+                      </Box>
+                    </FormLabel>
+                    <TextField
+                      id="producto-stock-minimo"
+                      fullWidth
+                      value={stockMinimo}
+                      onChange={(e) => {
+                        setStockMinimo(e.target.value);
+                        if (errores.stockMinimo) {
+                          setErrores((prev) => ({...prev, stockMinimo: undefined}));
+                        }
+                      }}
+                      placeholder="4"
+                      error={Boolean(errores.stockMinimo)}
+                      helperText={
+                        errores.stockMinimo ??
+                        'Si el stock llega a este número o menos, sale la alerta.'
+                      }
+                      slotProps={{
+                        htmlInput: {
+                          inputMode: 'numeric',
+                          'aria-required': 'true',
+                          className: 'font-mono-num',
+                        },
+                        input: {
+                          sx: {minHeight: 44},
+                        },
+                      }}
+                    />
+                  </FormControl>
+                </Grid>
+              </Grid>
+
+              <Alert
+                severity="info"
+                icon={<InfoOutlinedIcon fontSize="small" />}
+                sx={{
+                  bgcolor: '#edf7fa',
+                  color: PALETA.charcoalBlue,
+                  border: `1px solid #b8e1ec`,
+                  '& .MuiAlert-icon': {color: PALETA.pacificCyan},
+                }}
               >
-                $
-              </span>
-              <input
-                id="producto-precio"
-                type="text"
-                inputMode="numeric"
-                value={precio}
-                onChange={(e) => manejarCambioPrecio(e.target.value)}
-                onKeyDown={manejarTeclaPrecio}
-                placeholder="12.500"
-                aria-required="true"
-                aria-invalid={Boolean(errores.precio)}
-                aria-describedby={errores.precio ? 'error-precio' : undefined}
-                className="w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d] bg-white focus:outline-none"
-              />
-            </div>
-            {errores.precio && (
-              <p id="error-precio" className="mt-1.5 text-xs font-medium text-[#b91c1c]">
-                {errores.precio}
-              </p>
-            )}
-          </div>
+                El producto empieza con stock 0. El stock solo cambia cuando registras una
+                entrada o una salida.
+              </Alert>
 
-          <div>
-            <label
-              htmlFor="producto-stock-minimo"
-              className="block text-sm font-medium text-[#16202a]"
-            >
-              Stock mínimo{' '}
-              <span className="text-[#b91c1c]" aria-hidden="true">
-                *
-              </span>
-            </label>
-            <input
-              id="producto-stock-minimo"
-              type="text"
-              inputMode="numeric"
-              value={stockMinimo}
-              onChange={(e) => {
-                setStockMinimo(e.target.value);
-                if (errores.stockMinimo) {
-                  setErrores((prev) => ({...prev, stockMinimo: undefined}));
-                }
-              }}
-              placeholder="4"
-              aria-required="true"
-              aria-invalid={Boolean(errores.stockMinimo)}
-              aria-describedby={
-                errores.stockMinimo ? 'error-stock-minimo' : 'ayuda-stock-minimo'
-              }
-              className={`mt-1.5 w-full min-h-[44px] px-3 py-2 text-sm font-mono tabular-nums text-[#16202a] placeholder:text-[#52606d] bg-white border ${
-                errores.stockMinimo
-                  ? 'border-[#b91c1c] focus:border-[#b91c1c]'
-                  : 'border-[#d8e0e8] focus:border-[#146c43]'
-              }`}
-            />
-            {errores.stockMinimo ? (
-              <p
-                id="error-stock-minimo"
-                className="mt-1.5 text-xs font-medium text-[#b91c1c]"
+              {errorSupabase && (
+                <Alert severity="error">
+                  <AlertTitle sx={{fontWeight: 600}}>{errorSupabase}</AlertTitle>
+                  Revisa los datos o tu conexión e intenta guardar de nuevo.
+                </Alert>
+              )}
+
+              <Box
+                sx={{
+                  pt: 0.5,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'flex-end',
+                  gap: 1.5,
+                }}
               >
-                {errores.stockMinimo}
-              </p>
-            ) : (
-              <p id="ayuda-stock-minimo" className="mt-1.5 text-xs text-[#52606d]">
-                Si el stock llega a este número o menos, sale la alerta.
-              </p>
-            )}
-          </div>
-        </div>
+                <Button
+                  type="button"
+                  variant="outlined"
+                  color="info"
+                  onClick={onCancelar}
+                  disabled={guardando}
+                  sx={{minHeight: 44, px: 2.5}}
+                >
+                  Cancelar
+                </Button>
 
-        <div className="p-3.5 bg-[#f4f8f6] border border-[#cde0d5] text-[#146c43] flex items-start gap-2.5 text-sm">
-          <Info aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0" />
-          <p>
-            El producto empieza con stock 0. El stock solo cambia cuando registras una
-            entrada o una salida.
-          </p>
-        </div>
-
-        {errorSupabase && (
-          <div
-            role="alert"
-            className="p-3.5 bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-sm"
-          >
-            <p className="font-medium">{errorSupabase}</p>
-            <p className="mt-1 text-xs text-[#7f1d1d]">
-              Revisa los datos o tu conexión e intenta guardar de nuevo.
-            </p>
-          </div>
-        )}
-
-        <div className="pt-1 flex flex-wrap items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onCancelar}
-            disabled={guardando}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-[#16202a] bg-white border border-[#d8e0e8] hover:border-[#52606d] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Cancelar
-          </button>
-
-          <button
-            type="submit"
-            disabled={guardando}
-            className="min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-[#146c43] hover:bg-[#0f5232] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {guardando ? 'Guardando...' : 'Guardar producto'}
-          </button>
-        </div>
-      </form>
-    </section>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  color="secondary"
+                  disabled={guardando}
+                  sx={{
+                    minHeight: 44,
+                    px: 3,
+                    fontWeight: 700,
+                    color: PALETA.graphite,
+                  }}
+                >
+                  {guardando ? 'Guardando...' : 'Guardar producto'}
+                </Button>
+              </Box>
+            </Stack>
+          </Box>
+        </CardContent>
+      </Card>
+    </Box>
   );
 }
