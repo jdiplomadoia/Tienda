@@ -1,5 +1,5 @@
 import {Info} from 'lucide-react';
-import {type FormEvent, useCallback, useEffect, useState} from 'react';
+import {type FormEvent, type KeyboardEvent, useCallback, useEffect, useState} from 'react';
 import {supabase} from '../supabase';
 import type {Categoria} from '../types';
 
@@ -15,13 +15,20 @@ interface ErroresFormulario {
   stockMinimo?: string;
 }
 
+function formatearMiles(digitos: string): string {
+  if (digitos === '') {
+    return '';
+  }
+  const sinCerosIzquierda = digitos.replace(/^0+(?=\d)/, '');
+  return sinCerosIzquierda.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 function parsearPrecioEntero(valor: string): number | null {
   const limpio = valor.trim();
   if (limpio === '') {
     return null;
   }
 
-  // Acepta enteros sin separadores (12500) o con puntos de miles colombianos (12.500)
   if (/^\d+$/.test(limpio)) {
     return Number.parseInt(limpio, 10);
   }
@@ -84,6 +91,32 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
     void cargarCategorias();
   }, [cargarCategorias]);
 
+  function manejarCambioPrecio(valorIngresado: string) {
+    const soloDigitos = valorIngresado.replace(/\D/g, '');
+    setPrecio(formatearMiles(soloDigitos));
+    if (errores.precio) {
+      setErrores((prev) => ({...prev, precio: undefined}));
+    }
+  }
+
+  function manejarTeclaPrecio(evento: KeyboardEvent<HTMLInputElement>) {
+    if (evento.key !== 'Backspace') {
+      return;
+    }
+
+    const input = evento.currentTarget;
+    const inicio = input.selectionStart ?? 0;
+    const fin = input.selectionEnd ?? 0;
+
+    // Si el cursor está justo después de un punto de miles, borra también el dígito previo
+    if (inicio === fin && inicio > 1 && precio[inicio - 1] === '.') {
+      evento.preventDefault();
+      const nuevoCrudo = precio.slice(0, inicio - 2) + precio.slice(inicio);
+      const soloDigitos = nuevoCrudo.replace(/\D/g, '');
+      setPrecio(formatearMiles(soloDigitos));
+    }
+  }
+
   function validarFormulario(): {
     valido: boolean;
     precioNumero: number | null;
@@ -103,7 +136,7 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
     if (precio.trim() === '') {
       nuevosErrores.precio = 'Indica el precio de venta en pesos.';
     } else if (precioNumero === null || precioNumero < 0) {
-      nuevosErrores.precio = 'Escribe un valor entero sin decimales (ej. 12500).';
+      nuevosErrores.precio = 'Escribe un valor entero sin decimales (ej. 12.500).';
     }
 
     const stockMinimoNumero = parsearEnteroNoNegativo(stockMinimo);
@@ -323,13 +356,9 @@ export function VistaNuevoProducto({onCancelar, onGuardado}: VistaNuevoProductoP
                 type="text"
                 inputMode="numeric"
                 value={precio}
-                onChange={(e) => {
-                  setPrecio(e.target.value);
-                  if (errores.precio) {
-                    setErrores((prev) => ({...prev, precio: undefined}));
-                  }
-                }}
-                placeholder="12500"
+                onChange={(e) => manejarCambioPrecio(e.target.value)}
+                onKeyDown={manejarTeclaPrecio}
+                placeholder="12.500"
                 aria-required="true"
                 aria-invalid={Boolean(errores.precio)}
                 aria-describedby={errores.precio ? 'error-precio' : undefined}
